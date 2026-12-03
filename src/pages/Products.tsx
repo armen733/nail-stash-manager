@@ -83,6 +83,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { PARTNER_CATEGORY } from "@/components/warehouse/PartnerAddProductDialog";
 import { useAbandonedCart } from "@/hooks/useAbandonedCart";
 import { logAudit } from "@/lib/audit-log";
+import { preservedSiblingGroup, type SiblingAction } from "@/lib/product-siblings";
 
 interface QuickStockEditorProps {
   productId: string;
@@ -277,7 +278,7 @@ const Products = () => {
   }, [formData.supplier_sku, allProducts, editingProduct]);
   // Sibling groups
   const [siblingGroups, setSiblingGroups] = useState<SiblingGroup[]>([]);
-  const [siblingAction, setSiblingAction] = useState<"none" | "existing" | "new">("none");
+  const [siblingAction, setSiblingAction] = useState<SiblingAction>("none");
   const [siblingSearchTerm, setSiblingSearchTerm] = useState("");
   const [isSiblingSelectionMode, setIsSiblingSelectionMode] = useState(false);
   
@@ -569,11 +570,8 @@ const Products = () => {
     });
 
     try {
-      // Preserve existing sibling_group_id when editing if no sibling action is taken
-      // Use the sibling_group_id from formData which was populated from the product
-      let siblingGroupId: string | null = editingProduct && siblingAction === "none"
-        ? (formData.sibling_group_id || editingProduct.sibling_group_id || null)
-        : null;
+      // Only an explicit removal clears an existing membership on an ordinary edit.
+      let siblingGroupId = preservedSiblingGroup(siblingAction, editingProduct?.sibling_group_id);
 
       // Handle sibling group creation/assignment
       if (siblingAction === "new") {
@@ -2201,9 +2199,26 @@ const Products = () => {
                       }}
                     />
                     <Label htmlFor="sibling_none" className="text-sm font-normal cursor-pointer">
-                      No siblings (standalone product)
+                      {editingProduct?.sibling_group_id ? "Keep current siblings" : "No siblings (standalone product)"}
                     </Label>
                   </div>
+
+                  {editingProduct?.sibling_group_id && (
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="sibling_remove"
+                        checked={siblingAction === "remove"}
+                        onCheckedChange={() => {
+                          setSiblingAction("remove");
+                          setFormData({ ...formData, sibling_group_id: "", sibling_group_name: "" });
+                          setSiblingSearchTerm("");
+                        }}
+                      />
+                      <Label htmlFor="sibling_remove" className="text-sm font-normal cursor-pointer">
+                        Remove this product from siblings
+                      </Label>
+                    </div>
+                  )}
 
                   <div className="flex items-center space-x-2">
                     <Checkbox
