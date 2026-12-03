@@ -1,0 +1,2 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS hidden_from_store boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.products.hidden_from_store IS 'When true, the customer storefront and Meta feed must not show or sell this product.';

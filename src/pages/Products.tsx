@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Package, Search, Plus, Pencil, Trash2, Upload, X, ShoppingCart, Minus, Download, Filter, Copy, Trash, Eye, Share2, MoreVertical, CheckCircle2, LayoutGrid, Grid3X3, List, FileUp, Boxes, FileText, TrendingUp, AlertTriangle, Crop as CropIcon, BadgePercent } from "lucide-react";
+import { ArrowLeft, Package, Search, Plus, Pencil, Trash2, Upload, X, ShoppingCart, Minus, Download, Filter, Copy, Trash, Eye, Share2, MoreVertical, CheckCircle2, LayoutGrid, Grid3X3, List, FileUp, Boxes, FileText, TrendingUp, AlertTriangle, Crop as CropIcon, BadgePercent, EyeOff } from "lucide-react";
 import { downloadCSV } from "@/lib/csv-export";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -1377,6 +1377,17 @@ const Products = () => {
     }
   };
 
+  const setHiddenFromStore = async (ids: string[], hidden: boolean) => {
+    if (ids.length === 0) return;
+    const { error } = await supabase.from("products").update({ hidden_from_store: hidden } as any).in("id", ids);
+    if (error) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: hidden ? "Hidden from customer app" : "Visible in customer app", description: `${ids.length} product(s) updated` });
+    refreshProducts();
+  };
+
   const handleBulkDuplicate = async () => {
     if (selectedProducts.size === 0) {
       toast({ title: "Error", description: "No products selected", variant: "destructive" });
@@ -2696,6 +2707,14 @@ const Products = () => {
                       <Copy className="mr-2 h-4 w-4" />
                       Duplicate Selected
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setHiddenFromStore(Array.from(selectedProducts), true)}>
+                      <EyeOff className="mr-2 h-4 w-4" />
+                      Hide from Customer App
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setHiddenFromStore(Array.from(selectedProducts), false)}>
+                      <Eye className="mr-2 h-4 w-4" />
+                      Show in Customer App
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleBulkDelete} className="text-destructive focus:text-destructive">
                       <Trash className="mr-2 h-4 w-4" />
@@ -2829,6 +2848,9 @@ const Products = () => {
                         <div className="mb-2 space-y-1">
                           <h3 className="font-semibold text-base sm:text-lg break-words whitespace-normal leading-snug text-foreground">
                             {product.name}
+                            {(product as any).hidden_from_store && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground align-middle"><EyeOff className="h-3 w-3" />Hidden</span>
+                            )}
                           </h3>
                           <p className="text-sm text-muted-foreground">{product.category}</p>
                           <div className="flex items-center gap-2 flex-wrap">
@@ -2915,6 +2937,15 @@ const Products = () => {
                             title="Duplicate"
                           >
                             <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={(product as any).hidden_from_store ? "secondary" : "outline"}
+                            onClick={() => setHiddenFromStore([product.id], !(product as any).hidden_from_store)}
+                            title={(product as any).hidden_from_store ? "Show in customer app" : "Hide from customer app"}
+                            aria-label={(product as any).hidden_from_store ? "Show in customer app" : "Hide from customer app"}
+                          >
+                            {(product as any).hidden_from_store ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </Button>
                           <Button
                             size="sm"

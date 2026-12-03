@@ -60,10 +60,10 @@ serve(async (req: Request) => {
     if (wanted.size) {
       const { data: stockRows } = await supabase
         .from("products")
-        .select("id, name, sku, stock_on_hand, stock_reserved")
+        .select("id, name, sku, stock_on_hand, stock_reserved, hidden_from_store")
         .in("id", [...wanted.keys()]);
       const problems = (stockRows || [])
-        .map((p: any) => ({ p, available: Math.max(0, Number(p.stock_on_hand ?? 0) - Number(p.stock_reserved ?? 0)), qty: wanted.get(p.id) || 0 }))
+        .map((p: any) => ({ p, available: p.hidden_from_store ? 0 : Math.max(0, Number(p.stock_on_hand ?? 0) - Number(p.stock_reserved ?? 0)), qty: wanted.get(p.id) || 0 }))
         .filter((x) => x.qty > x.available)
         .map((x) => ({ id: x.p.id, sku: x.p.sku, name: x.p.name, requested: x.qty, available: x.available }));
       if (problems.length) {

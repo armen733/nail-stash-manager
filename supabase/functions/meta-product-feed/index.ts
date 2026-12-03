@@ -33,6 +33,7 @@ serve(async (req: Request) => {
           stock_on_hand, stock_reserved, sibling_group_id,
           product_images(image_url, display_order)
         `)
+        .eq("hidden_from_store", false)
         .order("id", { ascending: true })
         .range(from, from + PAGE_SIZE - 1);
 

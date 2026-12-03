@@ -1172,6 +1172,7 @@ export type Database = {
           description: string | null
           direction: string | null
           grit: string | null
+          hidden_from_store: boolean
           id: string
           image_url: string | null
           is_parent: boolean
@@ -1203,6 +1204,7 @@ export type Database = {
           description?: string | null
           direction?: string | null
           grit?: string | null
+          hidden_from_store?: boolean
           id?: string
           image_url?: string | null
           is_parent?: boolean
@@ -1233,6 +1235,7 @@ export type Database = {
           description?: string | null
           direction?: string | null
           grit?: string | null
+          hidden_from_store?: boolean
           id?: string
           image_url?: string | null
           is_parent?: boolean
