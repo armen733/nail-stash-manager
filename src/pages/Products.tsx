@@ -187,6 +187,7 @@ const Products = () => {
   const [isQuickOrderMode, setIsQuickOrderMode] = useState(true); // Default to quick order mode
   const [profiles, setProfiles] = useState<{ id: string; full_name: string; email: string; phone: string | null }[]>([]);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [removingSiblingId, setRemovingSiblingId] = useState<string | null>(null);
   const [isConverterOpen, setIsConverterOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [selectedParentId, setSelectedParentId] = useState<string>("");
@@ -331,6 +332,35 @@ const Products = () => {
   // Invalidate products query instead of manual refetch
   const refreshProducts = () => {
     queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
+  };
+
+  const handleRemoveSibling = async (sibling: Product) => {
+    const groupId = sibling.sibling_group_id;
+    if (!groupId || removingSiblingId) return;
+    setRemovingSiblingId(sibling.id);
+    try {
+      const { error } = await supabase
+        .from("products")
+        .update({ sibling_group_id: preservedSiblingGroup("remove", groupId) })
+        .eq("id", sibling.id)
+        .eq("sibling_group_id", groupId)
+        .select("id")
+        .single();
+      if (error) throw error;
+      await queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
+      logAudit({
+        action: "update",
+        entityType: "product",
+        entityId: sibling.id,
+        entityLabel: sibling.name,
+        summary: `${sibling.sku}: left sibling group`,
+      });
+      toast({ title: "Sibling removed", description: `${sibling.sku} is now a standalone product.` });
+    } catch {
+      toast({ title: "Could not remove sibling", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setRemovingSiblingId(null);
+    }
   };
 
   // Get all unique suppliers
@@ -3254,6 +3284,20 @@ const Products = () => {
                                   <p className="font-medium text-xs truncate">{sibling.variant_name || sibling.name}</p>
                                   <p className="text-xs text-muted-foreground">${sibling.price_usd}</p>
                                 </div>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 shrink-0"
+                                  title={`Remove ${sibling.sku} from siblings`}
+                                  aria-label={`Remove ${sibling.sku} from siblings`}
+                                  disabled={removingSiblingId !== null}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void handleRemoveSibling(sibling);
+                                  }}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
                               </div>
                             </CardContent>
                           </Card>
@@ -3438,6 +3482,20 @@ const Products = () => {
                                 <p className="font-medium text-xs truncate">{sibling.variant_name || sibling.name}</p>
                                 <p className="text-xs text-muted-foreground">${sibling.price_usd}</p>
                               </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 shrink-0"
+                                title={`Remove ${sibling.sku} from siblings`}
+                                aria-label={`Remove ${sibling.sku} from siblings`}
+                                disabled={removingSiblingId !== null}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void handleRemoveSibling(sibling);
+                                }}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
                             </div>
                           </CardContent>
                         </Card>
