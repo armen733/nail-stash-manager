@@ -10,6 +10,7 @@ import { AmbassadorFormDialog, type Ambassador } from "@/components/ambassadors/
 import { SendItemsDialog } from "@/components/ambassadors/SendItemsDialog";
 import { ShipLabelDialog, PrintLabelButton } from "@/components/orders/ShipLabelDialog";
 import { formatLocalDate } from "@/lib/timezone";
+import { toast } from "sonner";
 
 const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
 
@@ -72,6 +73,12 @@ export default function AmbassadorProfile() {
         </div>
         <div className="flex flex-wrap gap-2">
           <AmbassadorFormDialog ambassador={amb} onSaved={refresh} />
+          <Button variant="outline" onClick={async () => {
+            const { data, error } = await (supabase as any).from("ambassador_shipments").insert({ ambassador_id: amb.id, ship_to_address: amb.address, notes: "Label only" }).select("id").single();
+            if (error) { toast.error("Could not start label", { description: error.message }); return; }
+            refresh();
+            setLabelFor({ id: data.id, customer_name: amb.name, customer_address: amb.address });
+          }}><Truck className="mr-2 h-4 w-4" />Buy USPS Label</Button>
           <SendItemsDialog ambassadorId={amb.id} defaultAddress={amb.address} onSent={(sid) => { refresh(); setLabelFor({ id: sid, customer_name: amb.name, customer_address: amb.address }); }} />
         </div>
       </div>
