@@ -78,20 +78,46 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}))
     const action: string = body.action || 'rates'
-    const orderId: string = body.order_id
+    const shipmentId: string | undefined = typeof body.ambassador_shipment_id === 'string' ? body.ambassador_shipment_id : undefined
+    const orderId: string = shipmentId || body.order_id
+    const table = shipmentId ? 'ambassador_shipments' : 'orders'
 
     if (!orderId || typeof orderId !== 'string') {
       return new Response(JSON.stringify({ error: 'order_id is required' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
+    if (shipmentId && staffRole.role !== 'Owner') {
+      return new Response(JSON.stringify({ error: 'Not authorized' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
-    const { data: order, error: orderErr } = await admin
-      .from('orders')
-      .select('id, invoice_number, customer_name, customer_email, customer_phone, customer_address, tracking_number, shipping_label_url')
-      .eq('id', orderId)
-      .maybeSingle()
-    if (orderErr) throw orderErr
+    let order: any = null
+    if (shipmentId) {
+      const { data: sh, error: shErr } = await admin
+        .from('ambassador_shipments')
+        .select('id, ship_to_address, tracking_number, shipping_label_url, ambassadors(name, email, phone, address)')
+        .eq('id', shipmentId)
+        .maybeSingle()
+      if (shErr) throw shErr
+      if (sh) {
+        const a: any = (sh as any).ambassadors || {}
+        order = {
+          id: sh.id, customer_name: a.name, customer_email: a.email, customer_phone: a.phone,
+          customer_address: sh.ship_to_address || a.address, tracking_number: sh.tracking_number,
+          shipping_label_url: sh.shipping_label_url,
+        }
+      }
+    } else {
+      const { data, error: orderErr } = await admin
+        .from('orders')
+        .select('id, invoice_number, customer_name, customer_email, customer_phone, customer_address, tracking_number, shipping_label_url')
+        .eq('id', orderId)
+        .maybeSingle()
+      if (orderErr) throw orderErr
+      order = data
+    }
     if (!order) throw new Error('Order not found')
 
     if (action === 'download') {
@@ -129,7 +155,9 @@ Deno.serve(async (req) => {
         zip: String(o.zip).trim().slice(0, 10),
       }
       if (action === 'rates') {
-        await admin.from('orders').update({
+        await admin.from(table).update(shipmentId ? {
+          ship_to_address: `${to.street1}, ${to.city}, ${to.state} ${to.zip}`,
+        } : {
           customer_address: `${to.street1}, ${to.city}, ${to.state} ${to.zip}`,
         }).eq('id', orderId)
       }
@@ -214,7 +242,13 @@ Deno.serve(async (req) => {
         })
       }
       const testMode = token.startsWith('shippo_test_')
-      if (!testMode) {
+      if (!testMode && shipmentId) {
+        await admin.from('ambassador_shipments').update({
+          tracking_number: tx.tracking_number,
+          shipping_label_url: tx.label_url,
+          label_cost: Number(tx.rate?.amount ?? body.rate_amount ?? 0) || null,
+        }).eq('id', shipmentId)
+      } else if (!testMode) {
         const { data: cur } = await admin.from('orders').select('status').eq('id', orderId).maybeSingle()
         const markShipped = cur && cur.status !== 'Shipped' && cur.status !== 'Delivered'
         await admin.from('orders').update({

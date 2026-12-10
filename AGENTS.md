@@ -15,3 +15,4 @@
 - The public `meta-product-feed` function uses the anonymous catalog role and an explicit product-field allowlist, with stable pagination and SKU IDs matching the customer checkout, so Meta can fetch catalog CSV without accessing private manager or customer records.
 - Products can be hidden from the customer app via `products.hidden_from_store`; the Meta feed and website checkout enforce it server-side, because the storefront is a separate project.
 - Product edits preserve saved sibling membership by default; explicit removal saves a null sibling_group_id on that product only, so other members and stock remain unchanged.
+- Ambassador gift packages are created through `create_ambassador_shipment`, which snapshots cost/retail and deducts stock with 'adjustment' movements (not 'sale'), so free items never count as revenue; `shippo-label` accepts `ambassador_shipment_id` (Owner only) instead of `order_id`.

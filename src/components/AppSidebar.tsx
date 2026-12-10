@@ -1,4 +1,4 @@
-import { LayoutDashboard, Package, Building2, ShoppingCart, LogOut, User, BarChart3, Percent, CalendarCheck, Share2, Warehouse, History } from "lucide-react";
+import { LayoutDashboard, Package, Building2, ShoppingCart, LogOut, User, BarChart3, Percent, CalendarCheck, Share2, Warehouse, History, Gift } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Sidebar,
@@ -39,6 +39,7 @@ const topMenuItems: MenuItem[] = [
   { title: "Analytics", url: "/analytics", icon: BarChart3, managerOnly: true },
   { title: "Visit Tracker", url: "/visit-tracker", icon: CalendarCheck, managerOnly: true },
   { title: "Referrals", url: "/referrals", icon: Share2, managerOnly: true },
+  { title: "Ambassadors", url: "/ambassadors", icon: Gift, managerOnly: true },
   { title: "Audit Log", url: "/audit-log", icon: History, managerOnly: true },
   { title: "Profile", url: "/profile", icon: User, managerOnly: false },
 ];

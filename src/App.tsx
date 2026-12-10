@@ -34,6 +34,8 @@ const VisitTracker = lazyWithRetry(() => import("./pages/VisitTracker"));
 const SalonProfile = lazyWithRetry(() => import("./pages/SalonProfile"));
 const Referrals = lazyWithRetry(() => import("./pages/Referrals"));
 const ReferrerProfile = lazyWithRetry(() => import("./pages/ReferrerProfile"));
+const Ambassadors = lazyWithRetry(() => import("./pages/Ambassadors"));
+const AmbassadorProfile = lazyWithRetry(() => import("./pages/AmbassadorProfile"));
 const NotFound = lazyWithRetry(() => import("./pages/NotFound"));
 const AuditLog = lazyWithRetry(() => import("./pages/AuditLog"));
 const SupplyStores = lazyWithRetry(() => import("./pages/SupplyStores"));
@@ -277,6 +279,26 @@ const App = () => (
                 <ManagerRoute>
                   <AppLayout>
                     <ReferrerProfile />
+                  </AppLayout>
+                </ManagerRoute>
+              }
+            />
+            <Route
+              path="/ambassadors"
+              element={
+                <ManagerRoute>
+                  <AppLayout>
+                    <Ambassadors />
+                  </AppLayout>
+                </ManagerRoute>
+              }
+            />
+            <Route
+              path="/ambassadors/:id"
+              element={
+                <ManagerRoute>
+                  <AppLayout>
+                    <AmbassadorProfile />
                   </AppLayout>
                 </ManagerRoute>
               }

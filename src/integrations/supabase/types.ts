@@ -90,6 +90,143 @@ export type Database = {
         }
         Relationships: []
       }
+      ambassador_shipment_items: {
+        Row: {
+          created_at: string
+          id: string
+          product_id: string
+          quantity: number
+          shipment_id: string
+          unit_cost: number
+          unit_retail: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          product_id: string
+          quantity: number
+          shipment_id: string
+          unit_cost?: number
+          unit_retail?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          product_id?: string
+          quantity?: number
+          shipment_id?: string
+          unit_cost?: number
+          unit_retail?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ambassador_shipment_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ambassador_shipment_items_shipment_id_fkey"
+            columns: ["shipment_id"]
+            isOneToOne: false
+            referencedRelation: "ambassador_shipments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ambassador_shipments: {
+        Row: {
+          ambassador_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          label_cost: number | null
+          notes: string | null
+          ship_to_address: string | null
+          shipping_label_url: string | null
+          total_cost: number
+          total_retail: number
+          tracking_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ambassador_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label_cost?: number | null
+          notes?: string | null
+          ship_to_address?: string | null
+          shipping_label_url?: string | null
+          total_cost?: number
+          total_retail?: number
+          tracking_number?: string | null
+        }
+        Update: {
+          ambassador_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label_cost?: number | null
+          notes?: string | null
+          ship_to_address?: string | null
+          shipping_label_url?: string | null
+          total_cost?: number
+          total_retail?: number
+          tracking_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ambassador_shipments_ambassador_id_fkey"
+            columns: ["ambassador_id"]
+            isOneToOne: false
+            referencedRelation: "ambassadors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ambassadors: {
+        Row: {
+          address: string | null
+          created_at: string
+          email: string | null
+          id: string
+          instagram: string | null
+          name: string
+          notes: string | null
+          phone: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          instagram?: string | null
+          name: string
+          notes?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          instagram?: string | null
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
@@ -2158,6 +2295,15 @@ export type Database = {
           product_count: number
           sale_id: string
         }[]
+      }
+      create_ambassador_shipment: {
+        Args: {
+          p_ambassador_id: string
+          p_items: Json
+          p_notes?: string
+          p_ship_to?: string
+        }
+        Returns: string
       }
       end_bulk_product_discount: {
         Args: { p_sale_id: string }

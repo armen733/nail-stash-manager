@@ -15,6 +15,8 @@ interface ShipLabelDialogProps {
   } | null;
   onClose: () => void;
   onLabelCreated: (orderId: string, trackingNumber: string, labelUrl: string) => void;
+  /** Which record the label belongs to; ambassador packages use their own id key. */
+  idKey?: "order_id" | "ambassador_shipment_id";
 }
 
 interface Rate {
@@ -41,7 +43,7 @@ interface ShippingSettings {
   default_height_in: number;
 }
 
-export const ShipLabelDialog = ({ order, onClose, onLabelCreated }: ShipLabelDialogProps) => {
+export const ShipLabelDialog = ({ order, onClose, onLabelCreated, idKey = "order_id" }: ShipLabelDialogProps) => {
   const { toast } = useToast();
   const [settings, setSettings] = useState<ShippingSettings | null>(null);
   const [weight, setWeight] = useState("4");
@@ -132,7 +134,7 @@ export const ShipLabelDialog = ({ order, onClose, onLabelCreated }: ShipLabelDia
       const { data, error } = await supabase.functions.invoke("shippo-label", {
         body: {
           action: "rates",
-          order_id: order.id,
+          [idKey]: order.id,
           weight_oz: Number(weight) || 4,
           length: Number(length) || 9,
           width: Number(width) || 6,
@@ -159,7 +161,7 @@ export const ShipLabelDialog = ({ order, onClose, onLabelCreated }: ShipLabelDia
     setBuyingRateId(rate.object_id);
     try {
       const { data, error } = await supabase.functions.invoke("shippo-label", {
-        body: { action: "buy", order_id: order.id, rate_id: rate.object_id },
+        body: { action: "buy", [idKey]: order.id, rate_id: rate.object_id, rate_amount: rate.amount },
       });
       if (error) throw new Error((data as any)?.error || error.message);
       if ((data as any)?.error) throw new Error((data as any).error);
@@ -276,9 +278,9 @@ export const ShipLabelDialog = ({ order, onClose, onLabelCreated }: ShipLabelDia
   );
 };
 
-const getLabelBlob = async (orderId: string): Promise<Blob> => {
+const getLabelBlob = async (orderId: string, idKey: string = "order_id"): Promise<Blob> => {
   const { data, error } = await supabase.functions.invoke("shippo-label", {
-    body: { action: "download", order_id: orderId },
+    body: { action: "download", [idKey]: orderId },
   });
   if (error) throw error;
   const encoded = (data as { pdf_base64?: string } | null)?.pdf_base64;
@@ -291,8 +293,8 @@ const getLabelBlob = async (orderId: string): Promise<Blob> => {
 
 // On iPhone/iPad the share sheet offers Print and Save to Files; on desktop
 // the PDF opens in a new tab ready to print.
-const presentLabelPdf = async (orderId: string) => {
-  const blob = await getLabelBlob(orderId);
+const presentLabelPdf = async (orderId: string, idKey?: string) => {
+  const blob = await getLabelBlob(orderId, idKey);
   const fileName = `shipping-label-${orderId.slice(0, 8)}.pdf`;
   const nav = navigator as any;
   if (typeof nav.share === "function" && nav.canShare) {
@@ -317,7 +319,7 @@ const presentLabelPdf = async (orderId: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
-export const PrintLabelButton = ({ orderId, compactOnMobile = false }: { orderId: string; compactOnMobile?: boolean }) => {
+export const PrintLabelButton = ({ orderId, compactOnMobile = false, idKey }: { orderId: string; compactOnMobile?: boolean; idKey?: "order_id" | "ambassador_shipment_id" }) => {
   const [opening, setOpening] = useState(false);
   return (
     <Button
@@ -330,7 +332,7 @@ export const PrintLabelButton = ({ orderId, compactOnMobile = false }: { orderId
       onClick={async () => {
         setOpening(true);
         try {
-          await presentLabelPdf(orderId);
+          await presentLabelPdf(orderId, idKey);
         } catch { /* The dialog stays open so the action can be retried. */ }
         finally { setOpening(false); }
       }}
