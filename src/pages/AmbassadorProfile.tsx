@@ -11,6 +11,7 @@ import { SendItemsDialog } from "@/components/ambassadors/SendItemsDialog";
 import { ShipLabelDialog, PrintLabelButton } from "@/components/orders/ShipLabelDialog";
 import { formatLocalDate } from "@/lib/timezone";
 import { toast } from "sonner";
+import { AmbassadorCodeCard } from "@/components/ambassadors/AmbassadorCodeCard";
 
 const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
 
@@ -91,6 +92,8 @@ export default function AmbassadorProfile() {
         <Stat label="Total cost to us" value={money(cost + shipping)} highlight />
       </div>
       <p className="-mt-3 text-xs text-muted-foreground">Retail value of everything given: {money(retail)}</p>
+
+      <AmbassadorCodeCard amb={amb as any} onChanged={refresh} />
 
       <Card>
         <CardHeader><CardTitle className="text-base">Products given</CardTitle></CardHeader>

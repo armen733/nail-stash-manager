@@ -104,7 +104,7 @@ const Promotions = () => {
         supabase.from("user_tiers").select("*").order("updated_at", { ascending: false }),
         supabase.from("profiles").select("id, email, full_name, loyalty_points"),
         supabase.from("loyalty_settings").select("*").limit(1).single(),
-        supabase.from("referrers").select("id, name, referral_code").order("name"),
+        supabase.from("referrers").select("id, name, referral_code, ambassadors(id)").order("name"),
       ]);
 
       if (codesRes.error) throw codesRes.error;
@@ -585,14 +585,14 @@ const Promotions = () => {
                   <div className="space-y-2 rounded-lg border p-3">
                     <Label>Referrer's personal code</Label>
                     <p className="text-xs text-muted-foreground">
-                      Mark this as a referrer's own code for personal use. It will show on their referrer profile.
+                      Mark this as a referrer's or ambassador's own code. It will show on their profile.
                     </p>
                     <Select value={formData.referrer_id} onValueChange={(v) => setFormData({ ...formData, referrer_id: v })}>
                       <SelectTrigger><SelectValue placeholder="Not a referrer code" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Not a referrer code</SelectItem>
                         {referrers.map((ref) => (
-                          <SelectItem key={ref.id} value={ref.id}>{ref.name} ({ref.referral_code})</SelectItem>
+                          <SelectItem key={ref.id} value={ref.id}>{ref.name} ({ref.referral_code}){(ref as any).ambassadors?.length ? " · Ambassador" : ""}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

@@ -1,0 +1,2 @@
+ALTER TABLE public.ambassadors ADD COLUMN referrer_id uuid REFERENCES public.referrers(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX ambassadors_referrer_id_key ON public.ambassadors(referrer_id) WHERE referrer_id IS NOT NULL;

@@ -197,6 +197,7 @@ export type Database = {
           name: string
           notes: string | null
           phone: string | null
+          referrer_id: string | null
           status: string
           updated_at: string
         }
@@ -210,6 +211,7 @@ export type Database = {
           name: string
           notes?: string | null
           phone?: string | null
+          referrer_id?: string | null
           status?: string
           updated_at?: string
         }
@@ -222,10 +224,19 @@ export type Database = {
           name?: string
           notes?: string | null
           phone?: string | null
+          referrer_id?: string | null
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ambassadors_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "referrers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       audit_logs: {
         Row: {
