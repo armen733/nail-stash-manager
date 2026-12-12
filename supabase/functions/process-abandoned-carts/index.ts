@@ -1,135 +1,98 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
+import { createClient } from 'npm:@supabase/supabase-js@2'
+import { z } from 'https://esm.sh/zod@3.23.8'
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const ONE_HOUR_MS = 60 * 60 * 1000
+const RequestSchema = z.object({ cartId: z.string().uuid() })
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+}
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
   try {
-    console.log("Processing abandoned carts...");
-    
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const authHeader = req.headers.get('Authorization') || ''
+    const userClient = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: authHeader } },
+    })
+    const { data: userData } = await userClient.auth.getUser()
+    if (!userData.user) return json({ error: 'Not signed in' }, 401)
 
-    // Find carts that are:
-    // - Older than 24 hours
-    // - Haven't been sent an email yet
-    // - Haven't been converted to orders
-    // - Have items
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    
-    const { data: abandonedCarts, error: fetchError } = await supabase
-      .from("abandoned_carts")
-      .select("*")
-      .lt("updated_at", twentyFourHoursAgo)
-      .is("email_sent_at", null)
-      .is("converted_at", null)
-      .not("email", "is", null);
+    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+    const { data: ownerRole } = await admin
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userData.user.id)
+      .eq('role', 'Owner')
+      .limit(1)
+      .maybeSingle()
+    if (!ownerRole) return json({ error: 'Only the Owner can send cart reminders' }, 403)
 
-    if (fetchError) {
-      console.error("Error fetching abandoned carts:", fetchError);
-      throw fetchError;
+    const parsed = RequestSchema.safeParse(await req.json())
+    if (!parsed.success) return json({ error: 'A valid cartId is required' }, 400)
+
+    const { data: cart, error } = await admin
+      .from('abandoned_carts')
+      .select('id, email, name, items, total, updated_at, converted_at')
+      .eq('id', parsed.data.cartId)
+      .maybeSingle()
+    if (error) throw error
+    if (!cart) return json({ error: 'Cart not found' }, 404)
+    if (cart.converted_at) return json({ error: 'This cart has already checked out' }, 400)
+    if (!Array.isArray(cart.items) || cart.items.length === 0) return json({ error: 'This cart has no items' }, 400)
+    if (new Date(cart.updated_at).getTime() > Date.now() - ONE_HOUR_MS) {
+      return json({ error: 'A cart can be contacted after one hour without updates' }, 400)
+    }
+    if (!z.string().email().safeParse(cart.email).success) {
+      return json({ error: 'This cart has no valid email address' }, 400)
     }
 
-    console.log(`Found ${abandonedCarts?.length || 0} abandoned carts to process`);
+    const cartItems = cart.items.map((item: any) => ({
+      name: item.product_name || item.name || 'Product',
+      quantity: Number(item.quantity) || 1,
+      price: Number(item.price) || 0,
+      image_url: typeof item.image_url === 'string' ? item.image_url : undefined,
+    }))
 
-    if (!abandonedCarts || abandonedCarts.length === 0) {
-      return new Response(
-        JSON.stringify({ success: true, message: "No abandoned carts to process", processed: 0 }),
-        { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
-    }
-
-    let processed = 0;
-    let errors = 0;
-
-    for (const cart of abandonedCarts) {
-      try {
-        // Parse items from JSONB
-        const items = cart.items as Array<{
-          name: string;
-          quantity: number;
-          price: number;
-          image_url?: string;
-        }>;
-
-        if (!items || items.length === 0) {
-          console.log(`Skipping cart ${cart.id} - no items`);
-          continue;
-        }
-
-        console.log(`Sending abandoned cart email to ${cart.email} for cart ${cart.id}`);
-
-        // Call the transactional email function
-        const emailResponse = await fetch(`${SUPABASE_URL}/functions/v1/send-transactional-email`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-          },
-          body: JSON.stringify({
-            type: "abandoned_cart",
-            email: cart.email,
-            name: cart.name || "there",
-            cartItems: items,
-            cartTotal: cart.total,
-            cartUrl: "https://nerabeautyus.com/products",
-          }),
-        });
-
-        if (!emailResponse.ok) {
-          const errorData = await emailResponse.json();
-          console.error(`Failed to send email for cart ${cart.id}:`, errorData);
-          errors++;
-          continue;
-        }
-
-        // Mark cart as email sent
-        const { error: updateError } = await supabase
-          .from("abandoned_carts")
-          .update({ email_sent_at: new Date().toISOString() })
-          .eq("id", cart.id);
-
-        if (updateError) {
-          console.error(`Failed to update cart ${cart.id}:`, updateError);
-          errors++;
-          continue;
-        }
-
-        console.log(`Successfully processed cart ${cart.id}`);
-        processed++;
-      } catch (cartError) {
-        console.error(`Error processing cart ${cart.id}:`, cartError);
-        errors++;
-      }
-    }
-
-    console.log(`Finished processing. Processed: ${processed}, Errors: ${errors}`);
-
-    return new Response(
-      JSON.stringify({ 
-        success: true, 
-        message: `Processed ${processed} abandoned carts`,
-        processed,
-        errors,
-        total: abandonedCarts.length 
+    const emailResponse = await fetch(`${SUPABASE_URL}/functions/v1/send-transactional-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+      body: JSON.stringify({
+        type: 'abandoned_cart',
+        email: cart.email,
+        name: cart.name || 'there',
+        cartItems,
+        cartTotal: Number(cart.total) || 0,
+        cartUrl: 'https://nerabeautyus.com/cart',
       }),
-      { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
-    );
+    })
+    const emailResult = await emailResponse.json()
+    if (!emailResponse.ok) {
+      console.error('Abandoned-cart email failed:', emailResult)
+      return json({ error: emailResult.error || 'The reminder email could not be sent' }, 502)
+    }
 
-  } catch (error: any) {
-    console.error("Error in process-abandoned-carts:", error);
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-    );
+    const sentAt = new Date().toISOString()
+    const { error: updateError } = await admin
+      .from('abandoned_carts')
+      .update({ email_sent_at: sentAt })
+      .eq('id', cart.id)
+    if (updateError) throw updateError
+
+    return json({ success: true, sentAt })
+  } catch (error) {
+    console.error('Manual abandoned-cart reminder failed:', error)
+    return json({ error: 'The reminder email could not be sent' }, 500)
   }
-});
+})

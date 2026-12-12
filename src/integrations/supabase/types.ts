@@ -2037,6 +2037,37 @@ export type Database = {
           },
         ]
       }
+      storefront_page_views: {
+        Row: {
+          created_at: string
+          device_type: string | null
+          id: string
+          path: string
+          referrer_host: string | null
+          session_id: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device_type?: string | null
+          id?: string
+          path: string
+          referrer_host?: string | null
+          session_id: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          device_type?: string | null
+          id?: string
+          path?: string
+          referrer_host?: string | null
+          session_id?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       supply_store_products: {
         Row: {
           created_at: string

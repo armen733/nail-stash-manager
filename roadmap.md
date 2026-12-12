@@ -1,3 +1,10 @@
+# Customer website visits and abandoned carts
+- [x] Add selected-period customer website visit counts to Analytics without mixing in manager-app traffic.
+- [x] Show carts inactive for one hour with customer account/contact details and cart contents.
+- [x] Add manual abandoned-cart reminder emails and record when each reminder is sent.
+- [x] Verify the analytics section and document the customer-app changes; one test visit appeared correctly and was removed, and 30 real carts totaling $1,501.90 rendered without phone overflow.
+- [ ] Customer app starts reporting initial loads and route changes — waits on the user pasting the prepared integration note; historical built-in customer-app analytics cannot be imported.
+
 # Instagram product feed
 - [x] Deploy the customer app's public catalog feed with signed-out access.
 - [x] Test feed rules (9 passing tests) and verify the live CSV contains 247 unique products, prices, and availability without private fields; anonymous GET/HEAD return 200 and POST returns 405.

@@ -19,6 +19,7 @@ import {
 import { WarehouseAnalytics } from "@/components/analytics/WarehouseAnalytics";
 import { SkuPerformanceAnalytics } from "@/components/analytics/SkuPerformanceAnalytics";
 import { AiBusinessAssistant } from "@/components/analytics/AiBusinessAssistant";
+import { StorefrontInsights } from "@/components/analytics/StorefrontInsights";
 
 import { ProductHistoryDialog } from "@/components/analytics/ProductHistoryDialog";
 import { ExpensesSection } from "@/components/analytics/ExpensesSection";
@@ -1201,6 +1202,8 @@ const Analytics = () => {
           }
         />
       </div>
+
+      <StorefrontInsights periodStart={periodDates.periodStart} periodEnd={periodDates.periodEnd} />
 
       {/* Revenue Trend Chart */}
       <Card className="shadow-[var(--shadow-card)]">
