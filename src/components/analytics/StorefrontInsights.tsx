@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { COMPLETED_ORDER_STATUSES, findCartRecovery, isAbandonedCart } from "@/lib/abandoned-carts";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { formatLocalDate } from "@/lib/timezone";
-import { CheckCircle2, Clock, Eye, Mail, MousePointerClick, Send, ShoppingBag, User } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, Eye, Mail, MousePointerClick, Send, ShoppingBag, User } from "lucide-react";
 
 interface Props {
   periodStart: Date;
@@ -53,6 +53,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
   const { toast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [isOpen, setIsOpen] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [cartView, setCartView] = useState<CartView>("abandoned");
@@ -137,11 +138,33 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
 
   return (
     <section className="space-y-3 sm:space-y-4" aria-labelledby="customer-website-heading">
-      <div>
-        <h2 id="customer-website-heading" className="text-lg sm:text-xl font-semibold">Customer Website</h2>
-        <p className="text-xs sm:text-sm text-muted-foreground">Visits for the selected period · current carts inactive for at least one hour</p>
-      </div>
+      <Card className="border-border/50 bg-card/40">
+        <CardHeader className="p-0">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-4 rounded-lg p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6"
+            aria-expanded={isOpen}
+            aria-controls="customer-website-content"
+            onClick={() => setIsOpen((open) => !open)}
+          >
+            <div className="min-w-0">
+              <CardTitle id="customer-website-heading" className="flex items-center gap-2 text-lg sm:text-xl">
+                <MousePointerClick className="h-5 w-5 text-primary" />
+                Customer Website
+              </CardTitle>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                {isLoading
+                  ? "Loading website activity…"
+                  : `${data?.visits || 0} visits · ${abandoned.length} carts need follow-up · ${purchased.length} purchased`}
+              </p>
+            </div>
+            <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+          </button>
+        </CardHeader>
+      </Card>
 
+      {isOpen && (
+        <div id="customer-website-content" className="space-y-3 sm:space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="shadow-[var(--shadow-card)]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
@@ -276,6 +299,8 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
           )}
         </CardContent>
       </Card>
+        </div>
+      )}
     </section>
   );
 }
