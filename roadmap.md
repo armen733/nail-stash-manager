@@ -1,3 +1,6 @@
+# Customer checkout visibility
+- [x] Automatically load unpaid checkouts when Customer Website opens; browser verified 17 sessions across all pages, matched customer names/profile links, current carts and phone layout without sending emails.
+
 # Imported storefront analytics
 - [x] Import and validate all daily CSV totals without inventing sessions.
 - [x] Show selected-period historical visits separately from live visits and preserve source caveats; browser confirmed 2,097 visits and 4,881 views for Last 60 Days.

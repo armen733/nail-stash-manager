@@ -20,4 +20,4 @@
 - Customer website visits arrive through `track-storefront-visit` and are stored in `storefront_page_views`, because the manager project cannot read the separate customer project's built-in visitor analytics.
 
 - Imported daily website totals stay in storefront_daily_history, separate from live sessions, because partial-day overlap cannot be deduplicated from aggregates.
-- Stripe checkout history is read-only, Owner-authorized in storefront-checkout-sessions, with explicit cursor paging and customer recovery matched against completed orders; never send reminder emails on report load.
+- Stripe checkout history is read-only, Owner-authorized in storefront-checkout-sessions, loads when Customer Website opens with explicit cursor paging and customer recovery matched against completed orders; never send reminder emails on report load.
