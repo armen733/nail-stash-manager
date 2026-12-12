@@ -1,3 +1,6 @@
+# Analytics periods
+- [x] Add Last 60 Days to Analytics with today plus the preceding 59 days, comparisons, and report labels; date test and browser selection passed.
+
 # Customer website visits and abandoned carts
 - [x] Collapse all Customer Website details behind an accessible dropdown while retaining a compact visits/carts summary.
 - [x] Keep the customer website visit number visible; it currently reads 0 because the customer app has not sent visit reports.

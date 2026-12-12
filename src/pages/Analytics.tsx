@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { profitCost, PARTNER_CATEGORY_NAME } from "@/lib/partner-cost";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { getLast60DaysStart } from "@/lib/analytics-period";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -107,7 +108,7 @@ const Analytics = () => {
   const [productSearch, setProductSearch] = useState("");
   const [marginSearch, setMarginSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<"week" | "month" | "quarter" | "custom" | "specific-month">("month");
+  const [period, setPeriod] = useState<"week" | "month" | "last60" | "quarter" | "custom" | "specific-month">("month");
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: startOfMonth(new Date()),
     to: new Date()
@@ -237,6 +238,10 @@ const Analytics = () => {
       periodStart = subDays(now, 7);
       previousEnd = subDays(periodStart, 1);
       previousStart = subDays(previousEnd, 7);
+    } else if (period === "last60") {
+      periodStart = getLast60DaysStart(now);
+      previousEnd = subDays(periodStart, 1);
+      previousStart = subDays(previousEnd, 59);
     } else if (period === "month") {
       periodStart = startOfMonth(now);
       previousEnd = subDays(periodStart, 1);
@@ -707,7 +712,7 @@ const Analytics = () => {
     });
     
     const csvContent = [
-      `Analytics Report - ${period === "custom" && dateRange?.from ? format(dateRange.from, "MMM dd, yyyy") + " to " + format(dateRange.to || new Date(), "MMM dd, yyyy") : period}`,
+      `Analytics Report - ${period === "custom" && dateRange?.from ? format(dateRange.from, "MMM dd, yyyy") + " to " + format(dateRange.to || new Date(), "MMM dd, yyyy") : period === "last60" ? "Last 60 Days" : period}`,
       "",
       `Total Revenue,$${totalRevenue.toFixed(2)}`,
       `Total Orders,${totalOrders}`,
@@ -738,7 +743,7 @@ const Analytics = () => {
     // Title
     const periodText = period === "custom" && dateRange?.from 
       ? `${format(dateRange.from, "MMM dd, yyyy")} - ${format(dateRange.to || new Date(), "MMM dd, yyyy")}`
-      : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : "Last Quarter";
+      : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : period === "last60" ? "Last 60 Days" : "Last Quarter";
     
     doc.setFontSize(20);
     doc.setTextColor(40);
@@ -983,13 +988,14 @@ const Analytics = () => {
           </div>
         </div>
         <div className="flex flex-col sm:flex-row gap-2">
-          <Select value={period} onValueChange={(value: "week" | "month" | "quarter" | "custom" | "specific-month") => setPeriod(value)}>
+          <Select value={period} onValueChange={(value: "week" | "month" | "last60" | "quarter" | "custom" | "specific-month") => setPeriod(value)}>
             <SelectTrigger className="w-full sm:w-[160px] h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="week">Last 7 Days</SelectItem>
               <SelectItem value="month">This Month</SelectItem>
+              <SelectItem value="last60">Last 60 Days</SelectItem>
               <SelectItem value="specific-month">Select Month</SelectItem>
               <SelectItem value="quarter">Last Quarter</SelectItem>
               <SelectItem value="custom">Custom Range</SelectItem>
@@ -1952,7 +1958,7 @@ const Analytics = () => {
                       const periodText = period === "custom" && dateRange?.from 
                         ? `${format(dateRange.from, "MMM dd, yyyy")} - ${format(dateRange.to || new Date(), "MMM dd, yyyy")}`
                         : period === "specific-month" ? format(new Date(selectedMonth + "-01"), "MMMM yyyy")
-                        : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : "Last Quarter";
+                        : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : period === "last60" ? "Last 60 Days" : "Last Quarter";
                       
                       doc.setFontSize(18);
                       doc.text("Sold Products Report", pageWidth / 2, 20, { align: "center" });
@@ -2331,7 +2337,7 @@ const Analytics = () => {
                       const periodText = period === "custom" && dateRange?.from 
                         ? `${format(dateRange.from, "MMM dd, yyyy")} - ${format(dateRange.to || new Date(), "MMM dd, yyyy")}`
                         : period === "specific-month" ? format(new Date(selectedMonth + "-01"), "MMMM yyyy")
-                        : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : "Last Quarter";
+                        : period === "week" ? "Last 7 Days" : period === "month" ? "This Month" : period === "last60" ? "Last 60 Days" : "Last Quarter";
                       
                       doc.setFontSize(18);
                       doc.text("Revenue by Salon", pageWidth / 2, 20, { align: "center" });
