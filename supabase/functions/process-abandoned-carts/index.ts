@@ -1,6 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'https://esm.sh/zod@3.23.8'
+import { hasLaterReminderPurchase } from '../_shared/reminder-recovery.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -41,7 +42,7 @@ Deno.serve(async (req) => {
 
     const { data: cart, error } = await admin
       .from('abandoned_carts')
-      .select('id, email, name, items, total, updated_at, converted_at')
+      .select('id, user_id, email, name, items, total, updated_at, converted_at')
       .eq('id', parsed.data.cartId)
       .maybeSingle()
     if (error) throw error
@@ -53,6 +54,9 @@ Deno.serve(async (req) => {
     }
     if (!z.string().email().safeParse(cart.email).success) {
       return json({ error: 'This cart has no valid email address' }, 400)
+    }
+    if (await hasLaterReminderPurchase(admin, cart.email, cart.user_id, cart.updated_at)) {
+      return json({ error: 'This customer already purchased after this cart. Refresh the list.' }, 409)
     }
 
     // Saved carts store image_url as null, so pull each product's own photo by ID (SKU as fallback).

@@ -30,7 +30,7 @@ Deno.serve(async req => {
       for await (const item of stripe.checkout.sessions.listLineItems(s.id, { limit: 100 })) {
         items.push({ name: item.description || 'Product', quantity: item.quantity || 1, total: (item.amount_total || 0) / 100 })
       }
-      return { id: s.id, email: s.customer_details?.email || s.customer_email || null, name: s.customer_details?.name || null, created_at: new Date(s.created * 1000).toISOString(), status: s.status, total: (s.amount_total || 0) / 100, currency: s.currency || 'usd', items }
+      return { id: s.id, email: s.customer_details?.email || s.customer_email || null, name: s.customer_details?.name || null, created_at: new Date(s.created * 1000).toISOString(), status: s.status, total: (s.amount_total || 0) / 100, currency: s.currency || 'usd', items, reminder_sent_at: s.metadata?.reminder_sent_at || null }
     }))
     return json({ sessions, hasMore: page.has_more, cursor: page.has_more ? page.data[page.data.length - 1]?.id : null })
   } catch {

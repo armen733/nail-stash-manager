@@ -1,3 +1,7 @@
+# Checkout reminder emails
+- [x] Add direct manual product-template reminders to unpaid Stripe checkouts, with sent feedback and later-purchase protection.
+- [x] Verify rules, deployment and the phone action without contacting real customers; browser send/success/error checks use mocked delivery, and unsigned endpoint access is rejected. Real email delivery was not exercised.
+
 # Abandoned follow-up only
 - [x] Hide customers who bought later from checkout and cart lists and remove Purchased views; 12 rule tests passed and browser verified 7 recovered attempts hidden, 10 waiting checkouts shown, carts retained and phone layout fitting.
 

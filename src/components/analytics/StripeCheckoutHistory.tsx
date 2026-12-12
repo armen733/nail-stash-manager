@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -7,11 +8,35 @@ import { Badge } from '@/components/ui/badge';
 import { filterUnrecovered, COMPLETED_ORDER_STATUSES } from '@/lib/abandoned-carts';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { formatLocalDate } from '@/lib/timezone';
+import { useToast } from '@/hooks/use-toast';
 
-interface Session { id: string; email: string | null; name: string | null; created_at: string; status: string; total: number; currency: string; items: { name: string; quantity: number; total: number }[] }
+interface Session { id: string; email: string | null; name: string | null; created_at: string; status: string; total: number; currency: string; reminder_sent_at?: string | null; items: { name: string; quantity: number; total: number }[] }
 interface SessionPage { sessions: Session[]; cursor: string | null; hasMore: boolean }
 export function StripeCheckoutHistory({ start, end }: { start: string; end: string }) {
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [sent, setSent] = useState<Record<string, string>>({});
+  const reminder = useMutation({
+    mutationFn: async (session: Session) => {
+      const { data, error } = await supabase.functions.invoke('send-checkout-reminder', { body: { sessionId: session.id } });
+      if (error) {
+        const detail = await error.context?.json?.().catch(() => null);
+        throw new Error(typeof detail?.error === 'string' ? detail.error : 'The reminder could not be sent');
+      }
+      if (!data?.success) throw new Error(data?.error || 'The reminder could not be sent');
+      return data as { sentAt: string };
+    },
+    onSuccess: (result, session) => {
+      setSent(previous => ({ ...previous, [session.id]: result.sentAt }));
+      toast({ title: 'Reminder sent', description: `Product reminder emailed to ${session.email}.` });
+      void queryClient.invalidateQueries({ queryKey: ['stripe-checkout-history'] });
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Reminder not sent', description: error.message, variant: 'destructive' });
+      void queryClient.invalidateQueries({ queryKey: ['stripe-checkout-customers'] });
+    },
+  });
   const lookup = useQuery({ queryKey: ['stripe-checkout-customers'], queryFn: async () => {
     const [profiles, orders] = await Promise.all([
       fetchAllRows((from,to) => supabase.from('profiles').select('id,email,full_name').order('id').range(from,to)),
@@ -45,10 +70,11 @@ export function StripeCheckoutHistory({ start, end }: { start: string; end: stri
         <p className="text-xs text-muted-foreground">{lookup.isPending ? 'Matching customer account…' : profile ? 'Customer account' : 'No matching customer account'}</p>
         <p className="text-sm font-medium">{new Intl.NumberFormat('en-US',{style:'currency',currency:session.currency.toUpperCase()}).format(session.total)}</p>
         {session.items.map((item,index) => <p key={index} className="text-xs">{item.name} × {item.quantity}</p>)}
-        <div className="flex flex-wrap gap-2">{profile && <Button variant="outline" size="sm" onClick={() => navigate(`/users?userId=${profile.id}&from=/analytics`)}>View profile</Button>}{session.email && <Button variant="outline" size="sm" asChild><a href={`mailto:${encodeURIComponent(session.email)}`}>Email customer</a></Button>}</div>
+        <div className="flex flex-wrap gap-2">{profile && <Button variant="outline" size="sm" onClick={() => navigate(`/users?userId=${profile.id}&from=/analytics`)}>View profile</Button>}{session.email && <Button variant="outline" size="sm" disabled={reminder.isPending || Date.parse(session.created_at) > Date.now() - 3600000} onClick={() => reminder.mutate(session)}>{reminder.isPending && reminder.variables?.id === session.id ? 'Sending…' : sent[session.id] || session.reminder_sent_at ? 'Send again' : 'Send reminder'}</Button>}</div>
+        {(sent[session.id] || session.reminder_sent_at) && <p className="text-xs text-muted-foreground">Reminder sent · {formatLocalDate(new Date(sent[session.id] || session.reminder_sent_at!), {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</p>}
       </div>;
     })}
     {query.hasNextPage && <Button variant="outline" disabled={query.isFetching} onClick={() => query.fetchNextPage()}>Load more checkouts</Button>}
-    <p className="text-xs text-muted-foreground">Email customer opens your email app; no reminder is sent automatically. Customers without a saved email cannot be identified.</p>
+    <p className="text-xs text-muted-foreground">Send reminder emails the product reminder template directly after one hour. Nothing sends automatically. Customers without a saved email cannot be contacted.</p>
   </CardContent></Card>;
 }

@@ -23,3 +23,4 @@
 - Stripe checkout history is read-only, Owner-authorized in storefront-checkout-sessions, loads when Customer Website opens with explicit cursor paging and customer recovery matched against completed orders; never send reminder emails on report load.
 
 - Customer Website follow-up lists share filterUnrecovered and exclude any attempt followed by a completed purchase from that account or email; render Stripe rows only after customer/order lookup succeeds to avoid briefly showing recovered customers.
+- Checkout reminders use the Owner-only send-checkout-reminder function with a Stripe session ID, server-resolved items and persisted Stripe reminder timestamps; both reminder senders recheck later purchases immediately before sending, because the visible list can become stale.
