@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { isAbandonedCart } from "@/lib/abandoned-carts";
+import { COMPLETED_ORDER_STATUSES, findCartRecovery, isAbandonedCart } from "@/lib/abandoned-carts";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { formatLocalDate } from "@/lib/timezone";
-import { Clock, Eye, Mail, MousePointerClick, Send, ShoppingBag, User } from "lucide-react";
+import { CheckCircle2, Clock, Eye, Mail, MousePointerClick, Send, ShoppingBag, User } from "lucide-react";
 
 interface Props {
   periodStart: Date;
@@ -34,6 +35,12 @@ interface AbandonedCart {
   email_sent_at: string | null;
 }
 
+interface CartRecord extends AbandonedCart {
+  recoveredAt: string | null;
+}
+
+type CartView = "abandoned" | "purchased";
+
 const money = (value: number) => `$${Number(value || 0).toFixed(2)}`;
 const dateTime = (value: string) => formatLocalDate(new Date(value), {
   month: "short",
@@ -44,17 +51,18 @@ const dateTime = (value: string) => formatLocalDate(new Date(value), {
 
 export function StorefrontInsights({ periodStart, periodEnd }: Props) {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [cartView, setCartView] = useState<CartView>("abandoned");
   const start = periodStart.toISOString();
   const end = periodEnd.toISOString();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["storefront-insights", start, end],
     queryFn: async () => {
-      const cutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-      const [viewsResult, cartsResult] = await Promise.all([
+      const [viewsResult, cartsResult, ordersResult] = await Promise.all([
         fetchAllRows((from, to) => supabase
           .from("storefront_page_views")
           .select("id, session_id, created_at")
@@ -65,22 +73,37 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         fetchAllRows((from, to) => supabase
           .from("abandoned_carts")
           .select("id, user_id, email, name, items, total, updated_at, converted_at, email_sent_at")
-          .is("converted_at", null)
-          .lt("updated_at", cutoff)
+          .order("id")
+          .range(from, to)),
+        fetchAllRows((from, to) => supabase
+          .from("orders")
+          .select("id, profile_id, customer_email, created_at, status")
+          .in("status", [...COMPLETED_ORDER_STATUSES])
           .order("id")
           .range(from, to)),
       ]);
       if (viewsResult.error) throw viewsResult.error;
       if (cartsResult.error) throw cartsResult.error;
+      if (ordersResult.error) throw ordersResult.error;
 
       const views = viewsResult.data || [];
-      const carts = ((cartsResult.data || []) as AbandonedCart[])
-        .filter((cart) => isAbandonedCart(cart))
+      const orders = ordersResult.data || [];
+      const enrichedCarts = ((cartsResult.data || []) as AbandonedCart[]).map((cart) => ({
+        ...cart,
+        recoveredAt: findCartRecovery(cart, orders),
+      })) as CartRecord[];
+      const abandoned = enrichedCarts
+        .filter((cart) => !cart.recoveredAt && isAbandonedCart(cart))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      const purchased = enrichedCarts
+        .filter((cart) => !!cart.recoveredAt)
+        .sort((a, b) => (b.recoveredAt || "").localeCompare(a.recoveredAt || ""));
+
       return {
         visits: new Set(views.map((view) => view.session_id)).size,
         pageViews: views.length,
-        carts,
+        abandoned,
+        purchased,
       };
     },
   });
@@ -102,9 +125,15 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
     }
   };
 
-  const carts = data?.carts || [];
-  const cartValue = carts.reduce((sum, cart) => sum + Number(cart.total || 0), 0);
+  const abandoned = data?.abandoned || [];
+  const purchased = data?.purchased || [];
+  const carts = cartView === "abandoned" ? abandoned : purchased;
+  const cartValue = abandoned.reduce((sum, cart) => sum + Number(cart.total || 0), 0);
   const visibleCarts = showAll ? carts : carts.slice(0, 5);
+  const changeView = (view: CartView) => {
+    setCartView(view);
+    setShowAll(false);
+  };
 
   return (
     <section className="space-y-3 sm:space-y-4" aria-labelledby="customer-website-heading">
@@ -113,7 +142,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         <p className="text-xs sm:text-sm text-muted-foreground">Visits for the selected period · current carts inactive for at least one hour</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="shadow-[var(--shadow-card)]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
@@ -138,10 +167,20 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs sm:text-sm text-muted-foreground">Abandoned carts</p>
-              <p className="text-2xl font-bold mt-1">{isLoading ? "—" : carts.length}</p>
+              <p className="text-2xl font-bold mt-1">{isLoading ? "—" : abandoned.length}</p>
               <p className="text-[11px] text-muted-foreground mt-1">{money(cartValue)} waiting in carts</p>
             </div>
             <div className="p-2.5 rounded-full bg-primary/10"><ShoppingBag className="h-4 w-4 text-primary" /></div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-[var(--shadow-card)]">
+          <CardContent className="p-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs sm:text-sm text-muted-foreground">Purchased later</p>
+              <p className="text-2xl font-bold mt-1">{isLoading ? "—" : purchased.length}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Any later completed order</p>
+            </div>
+            <div className="p-2.5 rounded-full bg-primary/10"><CheckCircle2 className="h-4 w-4 text-primary" /></div>
           </CardContent>
         </Card>
       </div>
@@ -150,15 +189,27 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         <CardHeader className="p-4 sm:p-6 pb-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-primary" /> Abandoned-cart follow-up
+              <ShoppingBag className="h-5 w-5 text-primary" /> Cart follow-up
             </CardTitle>
-            <Badge variant="outline" className="gap-1"><Clock className="h-3 w-3" /> 1+ hour inactive</Badge>
+            <Badge variant="outline" className="gap-1">
+              {cartView === "abandoned" ? <><Clock className="h-3 w-3" /> 1+ hour inactive</> : <><CheckCircle2 className="h-3 w-3" /> Later completed order</>}
+            </Badge>
+          </div>
+          <div className="flex gap-2 pt-2">
+            <Button size="sm" variant={cartView === "abandoned" ? "default" : "outline"} onClick={() => changeView("abandoned")}>
+              Needs follow-up ({abandoned.length})
+            </Button>
+            <Button size="sm" variant={cartView === "purchased" ? "default" : "outline"} onClick={() => changeView("purchased")}>
+              Purchased ({purchased.length})
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0 space-y-3">
           {error && <p className="text-sm text-destructive">Could not load customer website activity.</p>}
           {!isLoading && !error && carts.length === 0 && (
-            <p className="text-sm text-muted-foreground py-4">No abandoned carts need follow-up right now.</p>
+            <p className="text-sm text-muted-foreground py-4">
+              {cartView === "abandoned" ? "No abandoned carts need follow-up right now." : "No abandoned carts have a later completed order yet."}
+            </p>
           )}
           {visibleCarts.map((cart) => {
             const items = Array.isArray(cart.items) ? cart.items : [];
@@ -172,23 +223,32 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
                       <Badge variant="secondary" className="text-[10px] gap-1">
                         <User className="h-3 w-3" /> {cart.user_id ? "Customer account" : "Guest cart"}
                       </Badge>
+                      {cart.recoveredAt && <Badge className="text-[10px] gap-1"><CheckCircle2 className="h-3 w-3" /> Purchased</Badge>}
                       {cart.email_sent_at && <Badge variant="outline" className="text-[10px]">Last emailed {dateTime(cart.email_sent_at)}</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground break-all">{cart.email || "No email address"}</p>
                     <p className="text-xs text-muted-foreground">Last cart update: {dateTime(cart.updated_at)}</p>
+                    {cart.recoveredAt && <p className="text-xs font-medium">Purchased: {dateTime(cart.recoveredAt)}</p>}
                   </div>
-                  <div className="flex items-center justify-between md:flex-col md:items-end gap-2 shrink-0">
-                    <p className="font-semibold">{money(Number(cart.total))} <span className="text-xs font-normal text-muted-foreground">· {itemCount} items</span></p>
-                    <Button
-                      size="sm"
-                      variant={cart.email_sent_at ? "outline" : "default"}
-                      disabled={!cart.email || sendingId === cart.id}
-                      onClick={() => sendReminder(cart)}
-                      className="gap-2"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      {sendingId === cart.id ? "Sending…" : cart.email_sent_at ? "Send again" : "Send reminder"}
-                    </Button>
+                  <div className="flex flex-wrap items-center md:justify-end gap-2 shrink-0">
+                    <p className="font-semibold w-full md:text-right">{money(Number(cart.total))} <span className="text-xs font-normal text-muted-foreground">· {itemCount} items</span></p>
+                    {cart.user_id && (
+                      <Button size="sm" variant="outline" onClick={() => navigate(`/users?userId=${cart.user_id}&from=/analytics`)}>
+                        <User className="h-3.5 w-3.5 mr-1.5" /> View profile
+                      </Button>
+                    )}
+                    {!cart.recoveredAt && (
+                      <Button
+                        size="sm"
+                        variant={cart.email_sent_at ? "outline" : "default"}
+                        disabled={!cart.email || sendingId === cart.id}
+                        onClick={() => sendReminder(cart)}
+                        className="gap-2"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        {sendingId === cart.id ? "Sending…" : cart.email_sent_at ? "Send again" : "Send reminder"}
+                      </Button>
+                    )}
                   </div>
                 </div>
                 <ul className="text-xs text-muted-foreground space-y-1 border-t pt-2">

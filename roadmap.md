@@ -1,4 +1,7 @@
 # Customer website visits and abandoned carts
+- [x] Keep the customer website visit number visible; it currently reads 0 because the customer app has not sent visit reports.
+- [x] Mark carts as purchased after any later completed order from the same customer, and stop counting them as waiting; verified 29 waiting and 1 purchased.
+- [x] Link each account-backed cart directly to that customer's profile; verified the profile opens and purchased carts have no Send button.
 - [x] Add selected-period customer website visit counts to Analytics without mixing in manager-app traffic.
 - [x] Show carts inactive for one hour with customer account/contact details and cart contents.
 - [x] Add manual abandoned-cart reminder emails and record when each reminder is sent.
