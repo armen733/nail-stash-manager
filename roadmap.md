@@ -1,3 +1,6 @@
+# Customer profile return navigation
+- [x] Keep a clear Back to Analytics action in the customer profile and on Customers after the profile closes; both browser flows passed.
+
 # Analytics periods
 - [x] Add Last 60 Days to Analytics with today plus the preceding 59 days, comparisons, and report labels; date test and browser selection passed.
 

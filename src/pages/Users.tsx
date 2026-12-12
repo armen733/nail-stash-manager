@@ -462,6 +462,16 @@ export default function Users() {
           </div>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+        {backTo === "/analytics" && (
+          <Button
+            variant="outline"
+            className="min-h-[44px] w-full sm:w-auto"
+            onClick={() => navigate("/analytics")}
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Analytics
+          </Button>
+        )}
         <Button
           variant="outline"
           className="min-h-[44px] w-full sm:w-auto"
@@ -709,7 +719,7 @@ export default function Users() {
       </Card>
 
       {/* Customer Details Sheet */}
-      <Sheet open={!!selectedUser} onOpenChange={(open) => { if (!open) { setSelectedUser(null); setBackTo(null); setCameFromMap(false); } }}>
+      <Sheet open={!!selectedUser} onOpenChange={(open) => { if (!open) { setSelectedUser(null); setCameFromMap(false); } }}>
         <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
           <SheetHeader>
             {cameFromMap && (
@@ -729,7 +739,7 @@ export default function Users() {
                 className="self-start -ml-2 mb-1 h-8 text-muted-foreground"
                 onClick={() => { setSelectedUser(null); navigate(backTo); }}
               >
-                <ArrowLeft className="h-4 w-4 mr-1" /> Back
+                <ArrowLeft className="h-4 w-4 mr-1" /> {backTo === "/analytics" ? "Back to Analytics" : "Back"}
               </Button>
             )}
             <SheetTitle>Customer Profile</SheetTitle>
