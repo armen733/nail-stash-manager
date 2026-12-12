@@ -1,3 +1,8 @@
+# Imported storefront analytics
+- [x] Import and validate all daily CSV totals without inventing sessions.
+- [x] Show selected-period historical visits separately from live visits and preserve source caveats; browser confirmed 2,097 visits and 4,881 views for Last 60 Days.
+- [x] Verify read-only Stripe checkout history: all pages loaded 17 unpaid sessions, later-purchase badges and email links rendered; unsigned access rejected and phone layout checked.
+
 # Customer profile return navigation
 - [x] Keep a clear Back to Analytics action in the customer profile and on Customers after the profile closes; both browser flows passed.
 
@@ -13,7 +18,7 @@
 - [x] Show carts inactive for one hour with customer account/contact details and cart contents.
 - [x] Add manual abandoned-cart reminder emails and record when each reminder is sent.
 - [x] Verify the analytics section and document the customer-app changes; one test visit appeared correctly and was removed, and 30 real carts totaling $1,501.90 rendered without phone overflow.
-- [ ] Customer app starts reporting initial loads and route changes — waits on the user pasting the prepared integration note; historical built-in customer-app analytics cannot be imported.
+- [x] Customer app is sending live visits; historical daily aggregates supplied separately by the owner.
 
 # Instagram product feed
 - [x] Deploy the customer app's public catalog feed with signed-out access.

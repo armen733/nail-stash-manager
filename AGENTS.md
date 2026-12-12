@@ -18,3 +18,6 @@
 - Ambassador gift packages are created through `create_ambassador_shipment`, which snapshots cost/retail and deducts stock with 'adjustment' movements (not 'sale'), so free items never count as revenue; `shippo-label` accepts `ambassador_shipment_id` (Owner only) instead of `order_id`.
 - Ambassador codes reuse the referrers system via `ambassadors.referrer_id` (10% commission, 10% shopper discount), so the existing order trigger records their commissions and Promotions can link codes to them.
 - Customer website visits arrive through `track-storefront-visit` and are stored in `storefront_page_views`, because the manager project cannot read the separate customer project's built-in visitor analytics.
+
+- Imported daily website totals stay in storefront_daily_history, separate from live sessions, because partial-day overlap cannot be deduplicated from aggregates.
+- Stripe checkout history is read-only, Owner-authorized in storefront-checkout-sessions, with explicit cursor paging and customer recovery matched against completed orders; never send reminder emails on report load.

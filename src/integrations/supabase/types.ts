@@ -2037,6 +2037,28 @@ export type Database = {
           },
         ]
       }
+      storefront_daily_history: {
+        Row: {
+          date: string
+          page_views: number
+          source: string
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          date: string
+          page_views: number
+          source?: string
+          visits: number
+        }
+        Update: {
+          date?: string
+          page_views?: number
+          source?: string
+          visits?: number
+        }
+        Relationships: []
+      }
       storefront_page_views: {
         Row: {
           created_at: string

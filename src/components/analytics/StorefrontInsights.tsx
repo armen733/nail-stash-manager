@@ -8,8 +8,11 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { COMPLETED_ORDER_STATUSES, findCartRecovery, isAbandonedCart } from "@/lib/abandoned-carts";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { formatLocalDate } from "@/lib/timezone";
+import { formatLocalDate, toLocalDateStr } from "@/lib/timezone";
 import { CheckCircle2, ChevronDown, Clock, Eye, Mail, MousePointerClick, Send, ShoppingBag, User } from "lucide-react";
+
+import { summarizeWebsiteHistory } from "@/lib/storefront-history";
+import { StripeCheckoutHistory } from "./StripeCheckoutHistory";
 
 interface Props {
   periodStart: Date;
@@ -63,7 +66,8 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["storefront-insights", start, end],
     queryFn: async () => {
-      const [viewsResult, cartsResult, ordersResult] = await Promise.all([
+      const [historyResult, viewsResult, cartsResult, ordersResult] = await Promise.all([
+        supabase.from("storefront_daily_history").select("date, visits, page_views").gte("date", toLocalDateStr(start)).lte("date", toLocalDateStr(end)).order("date"),
         fetchAllRows((from, to) => supabase
           .from("storefront_page_views")
           .select("id, session_id, created_at")
@@ -83,6 +87,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
           .order("id")
           .range(from, to)),
       ]);
+      if (historyResult.error) throw historyResult.error;
       if (viewsResult.error) throw viewsResult.error;
       if (cartsResult.error) throw cartsResult.error;
       if (ordersResult.error) throw ordersResult.error;
@@ -101,6 +106,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         .sort((a, b) => (b.recoveredAt || "").localeCompare(a.recoveredAt || ""));
 
       return {
+        history: summarizeWebsiteHistory(historyResult.data || [], toLocalDateStr(start), toLocalDateStr(end)),
         visits: new Set(views.map((view) => view.session_id)).size,
         pageViews: views.length,
         abandoned,
@@ -155,7 +161,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
               <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
                 {isLoading
                   ? "Loading website activity…"
-                  : `${data?.visits || 0} visits · ${abandoned.length} carts need follow-up · ${purchased.length} purchased`}
+                  : `${data?.history.visits || 0} historical visits · ${data?.visits || 0} live visits · ${abandoned.length} carts need follow-up · ${purchased.length} purchased`}
               </p>
             </div>
             <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
@@ -165,13 +171,20 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
 
       {isOpen && (
         <div id="customer-website-content" className="space-y-3 sm:space-y-4">
+      <Card><CardHeader><CardTitle className="text-base">Historical website visits</CardTitle></CardHeader><CardContent className="space-y-2">
+        <p className="text-2xl font-bold">{isLoading ? "—" : (data?.history.visits || 0).toLocaleString()} visits · {isLoading ? "—" : (data?.history.pageViews || 0).toLocaleString()} page views</p>
+        <p className="text-xs text-muted-foreground">{data?.history.days || 0} imported daily rows within the selected period. Full export: Oct 13–Dec 12, 2026 · 2,111 visits · 4,912 page views (61 inclusive dates).</p>
+        <p className="text-xs text-muted-foreground">Historical totals and live tracking are separate to avoid overlap. Dec 12 is a partial day. Definitions changed Oct 26; dates across that change are not directly comparable.</p>
+        <p className="text-xs text-muted-foreground">Export-wide page visits: Cart 117 · Checkout 86 · Success 32. These are separate page counts, not identified abandoned customers or a matched purchase funnel.</p>
+      </CardContent></Card>
+      <StripeCheckoutHistory start={start} end={end} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="shadow-[var(--shadow-card)]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs sm:text-sm text-muted-foreground">Website visits</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Live website visits</p>
               <p className="text-2xl font-bold mt-1">{isLoading ? "—" : data?.visits || 0}</p>
-              <p className="text-[11px] text-muted-foreground mt-1">Unique visit sessions</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Live visit sessions since tracking began</p>
             </div>
             <div className="p-2.5 rounded-full bg-primary/10"><MousePointerClick className="h-4 w-4 text-primary" /></div>
           </CardContent>
@@ -179,7 +192,7 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         <Card className="shadow-[var(--shadow-card)]">
           <CardContent className="p-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs sm:text-sm text-muted-foreground">Page views</p>
+              <p className="text-xs sm:text-sm text-muted-foreground">Live page views</p>
               <p className="text-2xl font-bold mt-1">{isLoading ? "—" : data?.pageViews || 0}</p>
               <p className="text-[11px] text-muted-foreground mt-1">Customer app only</p>
             </div>
@@ -212,13 +225,14 @@ export function StorefrontInsights({ periodStart, periodEnd }: Props) {
         <CardHeader className="p-4 sm:p-6 pb-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-primary" /> Cart follow-up
+              <ShoppingBag className="h-5 w-5 text-primary" /> Current saved carts
             </CardTitle>
             <Badge variant="outline" className="gap-1">
               {cartView === "abandoned" ? <><Clock className="h-3 w-3" /> 1+ hour inactive</> : <><CheckCircle2 className="h-3 w-3" /> Later completed order</>}
             </Badge>
           </div>
-          <div className="flex gap-2 pt-2">
+          <p className="text-xs text-muted-foreground">Current saved carts across all dates, not historical checkout attempts. Carts may be replaced or deleted after purchase.</p>
+          <div className="flex flex-wrap gap-2 pt-2">
             <Button size="sm" variant={cartView === "abandoned" ? "default" : "outline"} onClick={() => changeView("abandoned")}>
               Needs follow-up ({abandoned.length})
             </Button>
