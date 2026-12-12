@@ -55,12 +55,52 @@ Deno.serve(async (req) => {
       return json({ error: 'This cart has no valid email address' }, 400)
     }
 
-    const cartItems = cart.items.map((item: any) => ({
-      name: item.product_name || item.name || 'Product',
-      quantity: Number(item.quantity) || 1,
-      price: Number(item.price) || 0,
-      image_url: typeof item.image_url === 'string' ? item.image_url : undefined,
-    }))
+    // Saved carts store image_url as null, so pull each product's own photo by ID (SKU as fallback).
+    const productFields = 'id, sku, image_url, product_images(image_url, display_order)'
+    const productImage = (product: any): string | undefined => {
+      const gallery = Array.isArray(product?.product_images) ? product.product_images : []
+      const first = [...gallery]
+        .filter((image: any) => typeof image.image_url === 'string' && image.image_url.trim())
+        .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0))[0]
+      return first?.image_url || product?.image_url || undefined
+    }
+
+    const ids = cart.items
+      .map((item: any) => item.product_id)
+      .filter((id: any) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id))
+    const skus = cart.items
+      .filter((item: any) => !item.product_id && typeof item.sku === 'string' && item.sku.trim())
+      .map((item: any) => item.sku)
+
+    const productsById = new Map<string, any>()
+    const productsBySku = new Map<string, any>()
+    try {
+      const lookups = await Promise.all([
+        ids.length ? admin.from('products').select(productFields).in('id', ids) : Promise.resolve({ data: [] as any[] }),
+        skus.length ? admin.from('products').select(productFields).in('sku', skus) : Promise.resolve({ data: [] as any[] }),
+      ])
+      for (const result of lookups) if (result.error) throw result.error
+      for (const product of lookups.flatMap((result: any) => result.data || [])) {
+        productsById.set(String(product.id), product)
+        if (typeof product.sku === 'string' && product.sku.trim()) productsBySku.set(product.sku, product)
+      }
+    } catch (e) {
+      console.error('Abandoned-cart product photo lookup failed:', e)
+    }
+
+    const cartItems = cart.items.map((item: any) => {
+      const product =
+        (typeof item.product_id === 'string' ? productsById.get(item.product_id) : undefined) ||
+        (typeof item.sku === 'string' ? productsBySku.get(item.sku) : undefined)
+      return {
+        name: item.product_name || item.name || 'Product',
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+        image_url:
+          productImage(product) ||
+          (typeof item.image_url === 'string' && item.image_url.trim() ? item.image_url : undefined),
+      }
+    })
 
     const emailResponse = await fetch(`${SUPABASE_URL}/functions/v1/send-transactional-email`, {
       method: 'POST',
