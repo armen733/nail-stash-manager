@@ -44,3 +44,7 @@ export function findCartRecovery(cart: RecoveryCartState, orders: RecoveryOrder[
     .map((order) => order.created_at)
     .sort()[0] || null;
 }
+
+export function filterUnrecovered<T extends RecoveryCartState>(attempts: T[], orders: RecoveryOrder[]): T[] {
+  return attempts.filter((attempt) => !findCartRecovery(attempt, orders));
+}

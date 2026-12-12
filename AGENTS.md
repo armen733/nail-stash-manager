@@ -21,3 +21,5 @@
 
 - Imported daily website totals stay in storefront_daily_history, separate from live sessions, because partial-day overlap cannot be deduplicated from aggregates.
 - Stripe checkout history is read-only, Owner-authorized in storefront-checkout-sessions, loads when Customer Website opens with explicit cursor paging and customer recovery matched against completed orders; never send reminder emails on report load.
+
+- Customer Website follow-up lists share filterUnrecovered and exclude any attempt followed by a completed purchase from that account or email; render Stripe rows only after customer/order lookup succeeds to avoid briefly showing recovered customers.

@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { findCartRecovery, COMPLETED_ORDER_STATUSES } from '@/lib/abandoned-carts';
+import { filterUnrecovered, COMPLETED_ORDER_STATUSES } from '@/lib/abandoned-carts';
 import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { formatLocalDate } from '@/lib/timezone';
 
@@ -28,23 +28,24 @@ export function StripeCheckoutHistory({ start, end }: { start: string; end: stri
     return data as SessionPage;
   }, getNextPageParam: last => last.hasMore ? last.cursor : undefined });
   const sessions = query.data?.pages.flatMap(page => page.sessions) || [];
-  return <Card><CardHeader><CardTitle className="text-base">Stripe unpaid checkouts</CardTitle><p className="text-xs text-muted-foreground">Actual open or expired payment sessions in the selected period, not page-visit estimates. Multiple attempts can belong to one customer.</p></CardHeader><CardContent className="space-y-3">
+  const pendingSessions = lookup.data ? filterUnrecovered(sessions.map(session => {
+    const profile = lookup.data.profiles.find(p => !!session.email && p.email?.trim().toLowerCase() === session.email.trim().toLowerCase());
+    return { session, profile, user_id: profile?.id || null, email: session.email, updated_at: session.created_at, converted_at: null };
+  }), lookup.data.orders) : [];
+  return <Card><CardHeader><CardTitle className="text-base">Stripe unpaid checkouts</CardTitle><p className="text-xs text-muted-foreground">Only customers with no completed purchase after this checkout. Actual open or expired payment sessions in the selected period; multiple attempts can belong to one customer.</p></CardHeader><CardContent className="space-y-3">
     <Button variant="outline" size="sm" disabled={query.isFetching || lookup.isFetching} onClick={() => {void query.refetch();void lookup.refetch();}}>Refresh checkouts</Button>
     {(query.isError || lookup.isError) && <p className="text-sm text-destructive">Could not load checkout history or customer matches. <Button variant="outline" size="sm" onClick={() => {void query.refetch();void lookup.refetch();}}>Retry</Button></p>}
-    {query.isFetching && <p className="text-sm text-muted-foreground">Loading Stripe checkouts…</p>}
-    {query.data && <p className="text-sm">{sessions.length} unpaid sessions loaded{query.hasNextPage ? ' · More pages available' : ' · All pages loaded'}.</p>}
-    {query.data && !query.hasNextPage && sessions.length === 0 && <p className="text-sm text-muted-foreground">No unpaid Stripe checkouts in the selected period.</p>}
-    {sessions.map(session => {
-      const profile = lookup.data?.profiles.find(p => !!session.email && p.email?.toLowerCase() === session.email.toLowerCase());
-      const recovered = findCartRecovery({user_id:profile?.id || null,email:session.email,updated_at:session.created_at,converted_at:null},lookup.data?.orders || []);
+    {(query.isFetching || lookup.isPending) && <p className="text-sm text-muted-foreground">Loading Stripe checkouts…</p>}
+    {query.data && lookup.data && <p className="text-sm">{pendingSessions.length} checkouts need follow-up{query.hasNextPage ? ' · More pages available' : ' · All pages loaded'}.</p>}
+    {query.data && lookup.data && !query.hasNextPage && pendingSessions.length === 0 && <p className="text-sm text-muted-foreground">No abandoned checkouts need follow-up in the selected period.</p>}
+    {pendingSessions.map(({session, profile}) => {
       return <div key={session.id} className="rounded-lg border p-3 space-y-2">
-        <div className="flex flex-wrap justify-between gap-2"><p className="font-medium break-all">{profile?.full_name || session.name || session.email || 'No customer email saved'}</p><Badge variant={recovered ? 'default' : 'outline'}>{recovered ? 'Purchased later' : session.status === 'expired' ? 'Expired' : 'Open'}</Badge></div>
+        <div className="flex flex-wrap justify-between gap-2"><p className="font-medium break-all">{profile?.full_name || session.name || session.email || 'No customer email saved'}</p><Badge variant="outline">{session.status === 'expired' ? 'Expired' : 'Open'}</Badge></div>
         <p className="text-xs text-muted-foreground break-all">{session.email} · {formatLocalDate(new Date(session.created_at),{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</p>
         <p className="text-xs text-muted-foreground">{lookup.isPending ? 'Matching customer account…' : profile ? 'Customer account' : 'No matching customer account'}</p>
         <p className="text-sm font-medium">{new Intl.NumberFormat('en-US',{style:'currency',currency:session.currency.toUpperCase()}).format(session.total)}</p>
         {session.items.map((item,index) => <p key={index} className="text-xs">{item.name} × {item.quantity}</p>)}
-        {recovered && <p className="text-xs">Purchased: {formatLocalDate(new Date(recovered),{month:'short',day:'numeric',year:'numeric'})}</p>}
-        <div className="flex flex-wrap gap-2">{profile && <Button variant="outline" size="sm" onClick={() => navigate(`/users?userId=${profile.id}&from=/analytics`)}>View profile</Button>}{session.email && !recovered && <Button variant="outline" size="sm" asChild><a href={`mailto:${encodeURIComponent(session.email)}`}>Email customer</a></Button>}</div>
+        <div className="flex flex-wrap gap-2">{profile && <Button variant="outline" size="sm" onClick={() => navigate(`/users?userId=${profile.id}&from=/analytics`)}>View profile</Button>}{session.email && <Button variant="outline" size="sm" asChild><a href={`mailto:${encodeURIComponent(session.email)}`}>Email customer</a></Button>}</div>
       </div>;
     })}
     {query.hasNextPage && <Button variant="outline" disabled={query.isFetching} onClick={() => query.fetchNextPage()}>Load more checkouts</Button>}

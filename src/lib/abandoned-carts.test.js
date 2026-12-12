@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { findCartRecovery, isAbandonedCart } from "./abandoned-carts";
+import { filterUnrecovered, findCartRecovery, isAbandonedCart } from "./abandoned-carts";
 
 const now = new Date("2026-12-12T20:00:00.000Z");
 const cart = {
@@ -56,4 +56,15 @@ test("another customer's later order does not mark the cart purchased", () => {
 
 test("an existing checkout timestamp is preserved", () => {
   expect(findCartRecovery({ ...cart, converted_at: "2026-12-12T18:30:00.000Z" }, [laterOrder])).toBe("2026-12-12T18:30:00.000Z");
+});
+
+test("follow-up hides every earlier abandonment after any later purchase, regardless of items", () => {
+  const attempts = [cart, { ...cart, updated_at: "2026-12-12T17:00:00.000Z", items: [{ product_id: "other-product" }] }];
+  expect(filterUnrecovered(attempts, [laterOrder])).toEqual([]);
+});
+
+test("follow-up keeps customers with no later purchase and new abandonments after a purchase", () => {
+  const newCart = { ...cart, updated_at: "2026-12-12T19:30:00.000Z" };
+  const otherCart = { ...cart, user_id: "customer-2", email: "other@example.com" };
+  expect(filterUnrecovered([cart, newCart, otherCart], [laterOrder])).toEqual([newCart, otherCart]);
 });

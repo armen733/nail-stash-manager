@@ -1,3 +1,6 @@
+# Abandoned follow-up only
+- [x] Hide customers who bought later from checkout and cart lists and remove Purchased views; 12 rule tests passed and browser verified 7 recovered attempts hidden, 10 waiting checkouts shown, carts retained and phone layout fitting.
+
 # Customer checkout visibility
 - [x] Automatically load unpaid checkouts when Customer Website opens; browser verified 17 sessions across all pages, matched customer names/profile links, current carts and phone layout without sending emails.
 
