@@ -321,6 +321,7 @@ const presentLabelPdf = async (orderId: string, idKey?: string) => {
 
 export const PrintLabelButton = ({ orderId, compactOnMobile = false, idKey }: { orderId: string; compactOnMobile?: boolean; idKey?: "order_id" | "ambassador_shipment_id" }) => {
   const [opening, setOpening] = useState(false);
+  const { toast } = useToast();
   return (
     <Button
       variant="outline"
@@ -333,7 +334,9 @@ export const PrintLabelButton = ({ orderId, compactOnMobile = false, idKey }: { 
         setOpening(true);
         try {
           await presentLabelPdf(orderId, idKey);
-        } catch { /* The dialog stays open so the action can be retried. */ }
+        } catch (err: any) {
+          toast({ title: "Label not opened", description: err?.message || "Please try again.", variant: "destructive" });
+        }
         finally { setOpening(false); }
       }}
     >

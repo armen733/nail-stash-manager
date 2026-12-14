@@ -119,7 +119,7 @@ export default function AmbassadorProfile() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {s.shipping_label_url ? (
-                    <PrintLabelButton orderId={s.id} idKey="ambassador_shipment_id" compactOnMobile />
+                    <PrintLabelButton orderId={s.id} idKey="ambassador_shipment_id" />
                   ) : (
                     <Button size="sm" variant="outline" onClick={() => setLabelFor({ id: s.id, customer_name: amb.name, customer_address: s.ship_to_address || amb.address })}>
                       <Truck className="mr-2 h-4 w-4" />Buy USPS Label
