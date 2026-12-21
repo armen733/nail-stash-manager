@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { PARTNER_CATEGORY_NAME } from "@/lib/partner-cost";
+import { isUndiscountableProduct } from "@/lib/product-discounts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -174,12 +174,12 @@ export function EditOrderDialog({ order, open, onOpenChange, products, salons, o
     () => items.reduce((s, it) => s + it.quantity * it.unit_price, 0),
     [items]
   );
-  // NÉRA x OhLaLa products are undiscountable: discounts only apply to everything else.
+  // Protected products are excluded from the order discount base.
   const discountableSubtotal = useMemo(
     () =>
       items.reduce((s, it) => {
         const p = products.find((pp) => pp.id === it.product_id);
-        if (p?.category === PARTNER_CATEGORY_NAME) return s;
+        if (isUndiscountableProduct(p)) return s;
         return s + it.quantity * it.unit_price;
       }, 0),
     [items, products]
@@ -770,7 +770,7 @@ export function EditOrderDialog({ order, open, onOpenChange, products, salons, o
                   </div>
                 </div>
                 {discountableSubtotal < subtotal && (
-                  <p className="text-xs text-muted-foreground mt-1">NÉRA x OhLaLa items are not discounted</p>
+                  <p className="text-xs text-muted-foreground mt-1">NÉRA x OhLaLa and NÉRA Set items are not discounted</p>
                 )}
                 {discountType === "percent" && discountAmount > 0 && (
                   <p className="text-xs text-muted-foreground mt-1">= ${discountAmount.toFixed(2)} off</p>

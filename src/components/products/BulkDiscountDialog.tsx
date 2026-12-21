@@ -138,7 +138,7 @@ export function BulkDiscountDialog({
       const count = data?.[0]?.product_count ?? targets.length;
       toast({
         title: "Sale prices are live",
-        description: `${count} products are now ${percent}% off. OhLaLa products were not changed.`,
+        description: `${count} products are now ${percent}% off. OhLaLa and NÉRA Set products were not changed.`,
       });
       setName("");
       setSelectedCategories(new Set());
@@ -226,7 +226,7 @@ export function BulkDiscountDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-background">
-                <SelectItem value="all">All products (except NÉRA x OhLaLa)</SelectItem>
+                <SelectItem value="all">All products (except OhLaLa and NÉRA Sets)</SelectItem>
                 <SelectItem value="categories">Selected categories</SelectItem>
               </SelectContent>
             </Select>
@@ -244,7 +244,7 @@ export function BulkDiscountDialog({
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              NÉRA x OhLaLa is always excluded because partner products cannot be discounted.
+              NÉRA x OhLaLa and products whose names include NÉRA Set are always excluded.
             </p>
           </div>
 

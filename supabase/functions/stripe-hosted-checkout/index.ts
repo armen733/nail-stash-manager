@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0?deno-std=0.190.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { isUndiscountableProduct } from "../_shared/product-discounts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -81,13 +82,13 @@ serve(async (req: Request) => {
     // Undiscountable categories: partner products are never discounted, so any
     // promo code only applies to the other items in the cart. Tax is recomputed
     // on the corrected (smaller) discount.
-    const NO_DISCOUNT_CATEGORIES = ["NÉRA x OhLaLa"];
     if (Number(discountAmount ?? 0) > 0 && wanted.size) {
-      const { data: catRows } = await supabase
+      const { data: catRows, error: categoryError } = await supabase
         .from("products")
-        .select("id, category")
+        .select("id, name, category")
         .in("id", [...wanted.keys()]);
-      const blocked = new Set((catRows || []).filter((r: any) => NO_DISCOUNT_CATEGORIES.includes(r.category)).map((r: any) => r.id));
+      if (categoryError) throw categoryError;
+      const blocked = new Set((catRows || []).filter(isUndiscountableProduct).map((r: any) => r.id));
       if (blocked.size) {
         let fullSubtotal = 0;
         let eligibleSubtotal = 0;

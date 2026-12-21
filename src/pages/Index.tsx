@@ -1,3 +1,4 @@
+import { isUndiscountableProduct } from "@/lib/product-discounts";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { profitCost, PARTNER_CATEGORY_NAME, PARTNER_PAYOUT_SHARE } from "@/lib/partner-cost";
@@ -540,13 +541,13 @@ const Index = () => {
           const items = itemsByOrder.get(o.id) ?? [];
           const discount = Math.max(0, Number(o.discount_amount ?? 0));
           let base = items
-            .filter((it) => it.products?.category !== PARTNER_CATEGORY_NAME)
+            .filter((it) => !isUndiscountableProduct(it.products))
             .reduce((sum, it) => sum + Number(it.line_total ?? 0), 0);
           const useAll = base <= 0;
           if (useAll) base = items.reduce((sum, it) => sum + Number(it.line_total ?? 0), 0);
           items.forEach((it) => {
             const gross = Number(it.line_total ?? 0);
-            const eligible = useAll || it.products?.category !== PARTNER_CATEGORY_NAME;
+            const eligible = useAll || !isUndiscountableProduct(it.products);
             const share = discount > 0 && base > 0 && eligible ? Math.min(discount, base) * (gross / base) : 0;
             itemNetRevenue.set(it.id, gross - share);
           });

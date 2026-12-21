@@ -68,7 +68,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LazyOrdersMap } from "@/components/lazy";
 import { ProductBrowser } from "@/components/orders/ProductBrowser";
-import { PARTNER_CATEGORY_NAME } from "@/lib/partner-cost";
+import { isUndiscountableProduct } from "@/lib/product-discounts";
 import { EditOrderDialog } from "@/components/orders/EditOrderDialog";
 import { OrderHistoryDialog } from "@/components/orders/OrderHistoryDialog";
 import { ReturnDialog } from "@/components/orders/ReturnDialog";
@@ -433,11 +433,11 @@ const Orders = () => {
     return orderItems.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0);
   };
 
-  // NÉRA x OhLaLa products are undiscountable: discounts only apply to everything else.
+  // Protected products are excluded from the order discount base.
   const calculateDiscountableTotal = () => {
     return orderItems.reduce((sum, item) => {
       const p = products.find((pp) => pp.id === item.product_id);
-      if (p?.category === PARTNER_CATEGORY_NAME) return sum;
+      if (isUndiscountableProduct(p)) return sum;
       return sum + item.quantity * item.unit_price;
     }, 0);
   };
@@ -1806,7 +1806,7 @@ Thank you!`;
                     </div>
                     <div className="text-right">
                       {dInput > 0 && discountable < sub && (
-                        <div className="text-xs text-muted-foreground">NÉRA x OhLaLa items are not discounted</div>
+                        <div className="text-xs text-muted-foreground">NÉRA x OhLaLa and NÉRA Set items are not discounted</div>
                       )}
                       {dAmt > 0 && (
                         <div className="text-xs text-emerald-500">

@@ -1,6 +1,7 @@
+import { isUndiscountableProduct } from "@/lib/product-discounts";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { profitCost, PARTNER_CATEGORY_NAME } from "@/lib/partner-cost";
+import { profitCost } from "@/lib/partner-cost";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { getLast60DaysStart } from "@/lib/analytics-period";
@@ -442,13 +443,13 @@ const Analytics = () => {
         const items: any[] = order.order_items || [];
         const discount = Math.max(0, Number(order.discount_amount ?? 0));
         let base = items
-          .filter((it) => it.products?.category !== PARTNER_CATEGORY_NAME)
+          .filter((it) => !isUndiscountableProduct(it.products))
           .reduce((sum, it) => sum + Number(it.line_total ?? 0), 0);
         const useAll = base <= 0;
         if (useAll) base = items.reduce((sum, it) => sum + Number(it.line_total ?? 0), 0);
         items.forEach((it) => {
           const gross = Number(it.line_total ?? 0);
-          const eligible = useAll || it.products?.category !== PARTNER_CATEGORY_NAME;
+          const eligible = useAll || !isUndiscountableProduct(it.products);
           const share = discount > 0 && base > 0 && eligible ? Math.min(discount, base) * (gross / base) : 0;
           itemNet.set(it.id, gross - share);
         });

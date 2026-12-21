@@ -1,5 +1,5 @@
 # Product sets discount protection
-- [ ] Exclude new product sets from discounts like OhLaLa — waiting for their exact category or product names/SKUs; no sets category exists in the current shared catalog.
+- [x] Exclude names containing NÉRA Set from manual order discounts, website checkout discounts, and automatic bulk sales; preserve OhLaLa exclusions and regular-product eligibility. Nine rule tests passed; live sale functions and checkout protection deployed. No matching catalog products exist yet, so a real set purchase was not tested.
 
 # Checkout reminder emails
 - [x] Add direct manual product-template reminders to unpaid Stripe checkouts, with sent feedback and later-purchase protection.

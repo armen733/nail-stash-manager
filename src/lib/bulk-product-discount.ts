@@ -1,4 +1,4 @@
-import { PARTNER_CATEGORY_NAME } from "@/lib/partner-cost";
+import { isUndiscountableProduct } from "@/lib/product-discounts";
 
 export interface BulkDiscountProduct {
   id: string;
@@ -12,14 +12,14 @@ export function calculateSalePrice(price: number, discountPercent: number): numb
   return Math.round(price * (1 - discountPercent / 100) * 100) / 100;
 }
 
-export function getBulkDiscountTargets<T extends { category: string }>(
+export function getBulkDiscountTargets<T extends { category: string; name?: string }>(
   products: T[],
   categories: string[],
 ): T[] {
   const selected = new Set(categories);
   return products.filter(
     (product) =>
-      product.category !== PARTNER_CATEGORY_NAME &&
+      !isUndiscountableProduct(product) &&
       (selected.size === 0 || selected.has(product.category)),
   );
 }
