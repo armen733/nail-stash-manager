@@ -1,3 +1,6 @@
+# Product sets discount protection
+- [ ] Exclude new product sets from discounts like OhLaLa — waiting for their exact category or product names/SKUs; no sets category exists in the current shared catalog.
+
 # Checkout reminder emails
 - [x] Add direct manual product-template reminders to unpaid Stripe checkouts, with sent feedback and later-purchase protection.
 - [x] Verify rules, deployment and the phone action without contacting real customers; browser send/success/error checks use mocked delivery, and unsigned endpoint access is rejected. Real email delivery was not exercised.
