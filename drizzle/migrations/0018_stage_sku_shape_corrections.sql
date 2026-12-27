@@ -1,0 +1,1 @@
+CREATE TABLE public.sku_shape_import_20261227 (sku text PRIMARY KEY, name text, description text, shape text, before_product jsonb); ALTER TABLE public.sku_shape_import_20261227 ENABLE ROW LEVEL SECURITY;

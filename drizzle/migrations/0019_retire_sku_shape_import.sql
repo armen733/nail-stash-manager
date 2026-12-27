@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.sku_shape_import_20261227 IS 'DEPRECATED: completed SKU shape and copy import; retained as a private verification snapshot.';

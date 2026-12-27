@@ -1,3 +1,6 @@
+# SKU shape corrections
+- [x] Verified all 108 exact-SKU instructions: 103 shapes already matched, three shapes changed, and DDB078/DDB061 names/descriptions updated. Added Pointed Bullet choice; zero requested-field mismatches or unrelated product-field changes.
+
 # SKU copy updates
 - [x] Apply the two supplied files by exact SKU: 197 products updated, none skipped; preserve every dash-marked field, add missing Shape options, and set DDB122/DDB126 Material to Diamond. Verification found zero requested-field mismatches and zero unrelated product-field changes; DDB109 already contained the requested Fine Grit (Red) phrase.
 
