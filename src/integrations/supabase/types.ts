@@ -1894,6 +1894,31 @@ export type Database = {
         }
         Relationships: []
       }
+      sku_copy_import_20261227: {
+        Row: {
+          before_product: Json | null
+          description: string
+          name: string
+          shape: string
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          before_product?: Json | null
+          description: string
+          name: string
+          shape: string
+          sku: string
+        }
+        Update: {
+          before_product?: Json | null
+          description?: string
+          name?: string
+          shape?: string
+          sku?: string
+        }
+        Relationships: []
+      }
       stock_locations: {
         Row: {
           assigned_user_id: string | null

@@ -1,0 +1,2 @@
+CREATE TABLE public.sku_copy_import_20261227 (sku text PRIMARY KEY, name text NOT NULL, description text NOT NULL, shape text NOT NULL, before_product jsonb);
+ALTER TABLE public.sku_copy_import_20261227 ENABLE ROW LEVEL SECURITY;

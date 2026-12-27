@@ -1,3 +1,6 @@
+# SKU copy updates
+- [x] Apply the two supplied files by exact SKU: 197 products updated, none skipped; preserve every dash-marked field, add missing Shape options, and set DDB122/DDB126 Material to Diamond. Verification found zero requested-field mismatches and zero unrelated product-field changes; DDB109 already contained the requested Fine Grit (Red) phrase.
+
 # Product sets discount protection
 - [x] Exclude names containing NÉRA Set from manual order discounts, website checkout discounts, and automatic bulk sales; preserve OhLaLa exclusions and regular-product eligibility. Nine rule tests passed; live sale functions and checkout protection deployed. No matching catalog products exist yet, so a real set purchase was not tested.
 

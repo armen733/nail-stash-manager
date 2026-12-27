@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.sku_copy_import_20261227 IS 'DEPRECATED: completed SKU copy import on 2026-12-27; retained private verification snapshot, not used by the application.';

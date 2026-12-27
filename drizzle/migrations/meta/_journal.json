@@ -113,6 +113,20 @@
       "when": 1797884441012,
       "tag": "0015_protect_nera_sets_from_bulk_discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798343969076,
+      "tag": "0016_stage_sku_description_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798344012775,
+      "tag": "0017_retire_sku_copy_import",
+      "breakpoints": true
     }
   ]
 }
