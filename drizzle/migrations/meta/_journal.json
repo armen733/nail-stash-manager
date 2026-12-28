@@ -141,6 +141,20 @@
       "when": 1798344781709,
       "tag": "0019_retire_sku_shape_import",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798493026762,
+      "tag": "0020_stage_product_copy_20261228",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798493088474,
+      "tag": "0021_retire_product_copy_20261228",
+      "breakpoints": true
     }
   ]
 }

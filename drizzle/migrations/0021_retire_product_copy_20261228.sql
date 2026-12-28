@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.sku_copy_import_20261228 IS 'DEPRECATED: completed owner-supplied SKU correction import; private original-product snapshots retained for verification';

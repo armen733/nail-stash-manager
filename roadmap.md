@@ -1,3 +1,7 @@
+# December 28 product corrections
+- [x] Apply and verify 26 product copy/shape instructions plus BRDOT122 bristle clearing and three missing descriptions; 30 exact SKU matches, zero requested or unrelated-field mismatches. Shapes updated in both saved locations; Pear choice added.
+- [ ] Hide empty Bristle Material rows on the separate customer website — requires a change in that project; this manager does not render a Bristle Material detail row.
+
 # SKU shape corrections
 - [x] Verified all 108 exact-SKU instructions: 103 shapes already matched, three shapes changed, and DDB078/DDB061 names/descriptions updated. Added Pointed Bullet choice; zero requested-field mismatches or unrelated product-field changes.
 

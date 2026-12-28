@@ -1919,6 +1919,37 @@ export type Database = {
         }
         Relationships: []
       }
+      sku_copy_import_20261228: {
+        Row: {
+          before_product: Json | null
+          clear_bristle: boolean
+          description: string | null
+          description_if_empty: boolean
+          name: string | null
+          shape: string | null
+          sku: string
+        }
+        ComputedFields: never
+        Insert: {
+          before_product?: Json | null
+          clear_bristle?: boolean
+          description?: string | null
+          description_if_empty?: boolean
+          name?: string | null
+          shape?: string | null
+          sku: string
+        }
+        Update: {
+          before_product?: Json | null
+          clear_bristle?: boolean
+          description?: string | null
+          description_if_empty?: boolean
+          name?: string | null
+          shape?: string | null
+          sku?: string
+        }
+        Relationships: []
+      }
       sku_shape_import_20261227: {
         Row: {
           before_product: Json | null
