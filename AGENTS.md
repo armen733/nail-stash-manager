@@ -24,3 +24,5 @@
 
 - Customer Website follow-up lists share filterUnrecovered and exclude any attempt followed by a completed purchase from that account or email; render Stripe rows only after customer/order lookup succeeds to avoid briefly showing recovered customers.
 - Checkout reminders use the Owner-only send-checkout-reminder function with a Stripe session ID, server-resolved items and persisted Stripe reminder timestamps; both reminder senders recheck later purchases immediately before sending, because the visible list can become stale.
+
+- Partner payments snapshot exact sale lines in partner_payouts.sale_lines through the Owner-checked mark_partner_sales_paid operation; unpaid reports use get_partner_sale_lines rather than the latest payment timestamp, so paying selected dates cannot clear other dates or duplicate a settlement.

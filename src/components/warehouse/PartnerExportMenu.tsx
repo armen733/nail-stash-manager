@@ -14,8 +14,8 @@ import { supabase } from "@/integrations/supabase/client";
 import neraBeautyLogo from "@/assets/nera-beauty-logo.png";
 import { downloadCSV } from "@/lib/csv-export";
 import { OUR_SHARE, PARTNER_CATEGORY } from "@/components/warehouse/PartnerSalesTab";
-import { PARTNER_SALE_STATUSES } from "@/lib/partner-sales";
-import { getLastPartnerPayout } from "@/lib/partner-payout-cutoff";
+import { fetchPartnerSaleLines, unpaidLines, type PartnerSaleLine } from "@/lib/partner-payouts";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { partnerReportPdfFromDocument } from "@/lib/partner-report-pdf";
 import {
   PAID_TAG_HTML,
@@ -25,8 +25,9 @@ import {
 } from "@/lib/partner-paid";
 
 type SalesPeriod = {
-  after?: string;
-  until?: string;
+  payoutId?: string;
+  snapshot?: PartnerSaleLine[];
+  current?: boolean;
   label: string;
   paid?: boolean;
   paidOn?: string;
@@ -51,19 +52,14 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
           .select("id, name, sku, variant_name, bit_type, price_usd, stock_on_hand")
           .eq("category", PARTNER_CATEGORY)
           .order("name"),
-        supabase
-          .from("order_items")
-          .select("product_id, quantity, line_total, products!inner(category), orders!inner(status)")
-          .eq("products.category", PARTNER_CATEGORY)
-          .in("orders.status", [...PARTNER_SALE_STATUSES]),
+        fetchPartnerSaleLines(locationId),
       ]);
       if (stockRes.error) throw stockRes.error;
-      if (soldRes.error) throw soldRes.error;
       const sold = new Map<string, { qty: number; total: number }>();
-      (soldRes.data ?? []).forEach((s: any) => {
+      soldRes.forEach((s) => {
         const cur = sold.get(s.product_id) ?? { qty: 0, total: 0 };
-        cur.qty += s.quantity;
-        cur.total += Number(s.line_total ?? 0);
+        cur.qty += s.qty;
+        cur.total += s.total;
         sold.set(s.product_id, cur);
       });
       const rows = (stockRes.data ?? []).map((p: any) => {
@@ -95,30 +91,30 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
   const [periods, setPeriods] = useState<SalesPeriod[]>([]);
   const openPicker = async () => {
     setPickerOpen(true);
-    const { data } = await supabase
+    try {
+    const { data } = await fetchAllRows<any>((from, to) => supabase
       .from("partner_payouts")
-      .select("paid_at, partner_share, total_sales, our_share")
+      .select("id, period_start, period_end, sale_lines, paid_at, partner_share, total_sales, our_share")
       .eq("location_id", locationId)
-      .order("paid_at", { ascending: true });
+      .order("paid_at", { ascending: true }).order("id").range(from, to));
     const list: SalesPeriod[] = [];
-    let prev: string | undefined;
     (data ?? []).forEach((p: any, i: number) => {
       list.push({
-        after: prev,
-        until: p.paid_at,
-        label: `Payment #${i + 1} — paid ${fmtDate(p.paid_at)} (${moneyShort(Number(p.partner_share))})`,
+        payoutId: p.id,
+        snapshot: p.sale_lines ?? undefined,
+        label: `Payment #${i + 1} — ${p.period_start} to ${p.period_end} — paid ${fmtDate(p.paid_at)} (${moneyShort(Number(p.partner_share))})`,
         paid: true,
         paidOn: p.paid_at,
         paidAmount: Number(p.partner_share),
         totalSales: Number(p.total_sales),
         ourShare: Number(p.our_share),
       });
-      prev = p.paid_at;
     });
     list.reverse();
-    list.unshift({ after: prev, label: prev ? `Current — unpaid since ${fmtDate(prev)}` : "Current — all unpaid sales" });
+    list.unshift({ current: true, label: "Current — all unpaid sales" });
     list.push({ label: "All time (every sale)" });
     setPeriods(list);
+    } catch (e: any) { setPickerOpen(false); toast.error(e.message ?? "Could not load payment periods"); }
   };
 
   const printSheet = async (withSales: boolean, period?: SalesPeriod) => {
@@ -127,34 +123,29 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
     if (!w) { toast.error("Allow pop-ups to print"); return; }
     setBusy(true);
     try {
-      const lastPayout = withSales && !period ? await getLastPartnerPayout(locationId) : null;
-      let salesQ: any = supabase
-        .from("order_items")
-        .select("product_id, quantity, line_total, products!inner(category), orders!inner(status, created_at)")
-        .eq("products.category", PARTNER_CATEGORY)
-        .in("orders.status", [...PARTNER_SALE_STATUSES]);
-      if (lastPayout) salesQ = salesQ.gt("orders.created_at", lastPayout.paid_at);
-      if (period?.after) salesQ = salesQ.gt("orders.created_at", period.after);
-      if (period?.until) salesQ = salesQ.lte("orders.created_at", period.until);
+      const loadReportSales = async () => {
+        if (!withSales) return [];
+        const all = period?.snapshot ?? await fetchPartnerSaleLines(locationId);
+        const selected = period?.snapshot ? all : period?.payoutId ? all.filter((l) => l.payout_id === period.payoutId) : (!period || period.current) ? unpaidLines(all) : all;
+        return selected.map((l) => ({ product_id: l.product_id, quantity: l.qty, line_total: l.total }));
+      };
       const [pRes, sRes, cRes] = await Promise.all([
         supabase
           .from("products")
           .select("id, name, sku, variant_name, bit_type, price_usd, stock_on_hand, product_images(image_url, display_order)")
           .eq("category", PARTNER_CATEGORY)
           .order("name"),
-        withSales
-          ? salesQ
-          : Promise.resolve({ data: [], error: null } as any),
+        loadReportSales(),
         supabase.from("company_settings").select("company_name, logo_url, contact_phone, contact_email").maybeSingle(),
       ]);
       if (pRes.error) throw pRes.error;
-      if (sRes.error) throw sRes.error;
+
       const company: any = cRes.data ?? {};
       const logo = company.logo_url || new URL(neraBeautyLogo, window.location.origin).href;
       const email = company.contact_email || "info@nerabeautyus.com";
       const phones = company.contact_phone || "";
       const sold = new Map<string, { qty: number; total: number }>();
-      ((sRes as any).data ?? []).forEach((s: any) => {
+      sRes.forEach((s: any) => {
         const c = sold.get(s.product_id) ?? { qty: 0, total: 0 };
         c.qty += s.quantity; c.total += Number(s.line_total ?? 0);
         sold.set(s.product_id, c);
@@ -201,7 +192,7 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
           : null;
       const row = (label: string, total: number, strong = false) =>
         `<tr${strong ? ' class="big"' : ""}><td>${label}</td><td class="n">${money(total)}</td><td class="n">${money(total * OUR_SHARE)}</td><td class="n">${money(total * THEIR_SHARE)}</td></tr>`;
-      const soldLabel = `${lastPayout || period?.after || period?.until ? "Sold in this period" : "Already sold"} (${tSold} units)`;
+      const soldLabel = `${period?.current || period?.payoutId ? "Sold in this period" : "Already sold"} (${tSold} units)`;
       const soldRow = !withSales
         ? ""
         : paid
@@ -217,7 +208,7 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
       const contact = `<div class="contact"><b>${esc(company.company_name || "NÉRA Beauty")}</b><br>${esc(email)}${phones ? `<br>${esc(phones).replace(/,\s*/g, "<br>")}` : ""}</div>`;
       const returnUrl = new URL(`/warehouse/${locationId}`, window.location.origin).href;
       const paidBanner = paid ? paidBannerHtml(paid) : "";
-      w.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(partnerName)} stock</title><style>:root{--report-ink:#111;--report-paper:#fff;--report-border:#ddd}.print-actions{display:flex;gap:12px;align-items:center;margin-bottom:20px}.print-actions a,.print-actions button{font:600 14px system-ui,sans-serif;color:var(--report-ink);background:var(--report-paper);border:1px solid var(--report-border);border-radius:6px;padding:12px 16px;text-decoration:none;cursor:pointer;min-height:44px;box-sizing:border-box}.report{overflow-x:auto}@media print{.print-actions{display:none!important}.report{overflow:visible}html,body{margin:0!important}}@media screen and (max-width:600px){body{padding:16px!important}.report>table{min-width:760px}}@page{margin:0}body{font-family:system-ui,sans-serif;padding:14mm;font-size:11px;color:#111}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px}.top img{width:150px;height:auto;margin:-20px 0;border-radius:0;object-fit:contain}.contact{text-align:right;line-height:1.5}h1{font-size:18px;margin:0}p{color:#666;margin:2px 0 12px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:5px;text-align:left;vertical-align:middle}th{background:#f4f4f4}.n{text-align:right}td img{width:34px;height:34px;object-fit:cover;border-radius:4px}tfoot td{border-top:2px solid #111}tr{page-break-inside:avoid}.sum{width:auto;min-width:60%;margin:18px 0 6px auto;page-break-inside:avoid}.sum .big td{border-top:2px solid #111;font-weight:700;font-size:12px}.note{color:#111;font-size:12px;text-align:right}.paid{display:flex;gap:12px;align-items:center;border:2px solid #166534;background:#eef7f0;border-radius:8px;padding:10px 14px;margin:0 0 12px;color:#14532d;-webkit-print-color-adjust:exact;print-color-adjust:exact}.paid .tick{font:700 13px system-ui,sans-serif;letter-spacing:.08em;border:2px solid #166534;border-radius:6px;padding:6px 10px;white-space:nowrap}.paid b{font-size:13px}.paidtag{display:inline-block;font:700 10px system-ui,sans-serif;letter-spacing:.06em;color:#14532d;border:1px solid #166534;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><nav class="print-actions" aria-label="Print actions"><a href="${esc(returnUrl)}" id="back-to-partner">&#8592; Back to ${esc(partnerName)}</a><button type="button" id="print-partner-report">Print</button></nav><div class="report"><div class="top"><img src="${esc(logo)}">${contact}</div><h1>NÉRA x ${esc(partnerName)} — ${withSales ? "Stock & sales" : "Stock overview"}</h1><p>${new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "long" })}${period ? ` · Sales: ${esc(period.label)}${period.until ? " · stock shown as of today" : ""}` : ""}${lastPayout ? ` · Sales since last payment on ${new Date(lastPayout.paid_at).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "long" })}` : ""}</p>${paidBanner}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr>${foot}</tr></tfoot></table>${summary}</div></body></html>`);
+      w.document.write(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(partnerName)} stock</title><style>:root{--report-ink:#111;--report-paper:#fff;--report-border:#ddd}.print-actions{display:flex;gap:12px;align-items:center;margin-bottom:20px}.print-actions a,.print-actions button{font:600 14px system-ui,sans-serif;color:var(--report-ink);background:var(--report-paper);border:1px solid var(--report-border);border-radius:6px;padding:12px 16px;text-decoration:none;cursor:pointer;min-height:44px;box-sizing:border-box}.report{overflow-x:auto}@media print{.print-actions{display:none!important}.report{overflow:visible}html,body{margin:0!important}}@media screen and (max-width:600px){body{padding:16px!important}.report>table{min-width:760px}}@page{margin:0}body{font-family:system-ui,sans-serif;padding:14mm;font-size:11px;color:#111}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px}.top img{width:150px;height:auto;margin:-20px 0;border-radius:0;object-fit:contain}.contact{text-align:right;line-height:1.5}h1{font-size:18px;margin:0}p{color:#666;margin:2px 0 12px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:5px;text-align:left;vertical-align:middle}th{background:#f4f4f4}.n{text-align:right}td img{width:34px;height:34px;object-fit:cover;border-radius:4px}tfoot td{border-top:2px solid #111}tr{page-break-inside:avoid}.sum{width:auto;min-width:60%;margin:18px 0 6px auto;page-break-inside:avoid}.sum .big td{border-top:2px solid #111;font-weight:700;font-size:12px}.note{color:#111;font-size:12px;text-align:right}.paid{display:flex;gap:12px;align-items:center;border:2px solid #166534;background:#eef7f0;border-radius:8px;padding:10px 14px;margin:0 0 12px;color:#14532d;-webkit-print-color-adjust:exact;print-color-adjust:exact}.paid .tick{font:700 13px system-ui,sans-serif;letter-spacing:.08em;border:2px solid #166534;border-radius:6px;padding:6px 10px;white-space:nowrap}.paid b{font-size:13px}.paidtag{display:inline-block;font:700 10px system-ui,sans-serif;letter-spacing:.06em;color:#14532d;border:1px solid #166534;border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><nav class="print-actions" aria-label="Print actions"><a href="${esc(returnUrl)}" id="back-to-partner">&#8592; Back to ${esc(partnerName)}</a><button type="button" id="print-partner-report">Print</button></nav><div class="report"><div class="top"><img src="${esc(logo)}">${contact}</div><h1>NÉRA x ${esc(partnerName)} — ${withSales ? "Stock & sales" : "Stock overview"}</h1><p>${new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "long" })}${period ? ` · Sales: ${esc(period.label)}${period.paid ? " · stock shown as of today" : ""}` : ""}</p>${paidBanner}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr>${foot}</tr></tfoot></table>${summary}</div></body></html>`);
       // Bind from the app: inherited CSP can reject inline scripts/onclick in a
       // document-written window, leaving the visible Print button inert.
       let pdfUrl: string | undefined;
@@ -256,28 +247,13 @@ export function PartnerExportMenu({ locationId, partnerName }: { locationId: str
   const exportSales = async () => {
     setBusy(true);
     try {
-      const { data, error } = await supabase
-        .from("order_items")
-        .select(
-          "quantity, unit_price, line_total, products!inner(name, sku, category), orders!inner(order_date, status, invoice_number, customer_name)"
-        )
-        .eq("products.category", PARTNER_CATEGORY)
-        .in("orders.status", [...PARTNER_SALE_STATUSES]);
-      if (error) throw error;
-      const rows = (data ?? [])
-        .map((r: any) => ({
-          date: r.orders.order_date,
-          invoice: r.orders.invoice_number ?? "",
-          customer: r.orders.customer_name ?? "",
-          sku: r.products.sku,
-          product: r.products.name,
-          qty: r.quantity,
-          unit_price: Number(r.unit_price).toFixed(2),
-          total: Number(r.line_total).toFixed(2),
-          nera_share_40: r2(Number(r.line_total) * OUR_SHARE).toFixed(2),
-          [`${partnerName}_share_60`]: r2(Number(r.line_total) * (1 - OUR_SHARE)).toFixed(2),
-        }))
-        .sort((a, b) => a.date.localeCompare(b.date));
+      const data = await fetchPartnerSaleLines(locationId);
+      const rows = data.map((l) => ({
+        date: l.date, invoice: l.invoice, customer: l.customer, sku: l.sku, product: l.product,
+        qty: l.qty, unit_price: l.unit.toFixed(2), total: l.total.toFixed(2),
+        nera_share_40: r2(l.total * OUR_SHARE).toFixed(2),
+        [`${partnerName}_share_60`]: r2(l.total * (1 - OUR_SHARE)).toFixed(2),
+      })).sort((a, b) => a.date.localeCompare(b.date));
       if (rows.length === 0) throw new Error("No sales yet");
       downloadCSV(rows, `${slug}-sales`);
       toast.success(`Exported ${rows.length} sale lines`);

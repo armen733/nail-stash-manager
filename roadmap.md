@@ -1,3 +1,7 @@
+# OhLaLa selected-date payments
+- [x] Add selected-date payment with exact settled-sale snapshots and preserve other unpaid dates.
+- [x] Align reports and exports with shared settled-sale lookup. Live December totals and rejection rules verified; simulated payment leaves other dates owed and disables duplicates. Phone layout and report picker checked; no real payment recorded.
+
 # December 28 product corrections
 - [x] Apply and verify 26 product copy/shape instructions plus BRDOT122 bristle clearing and three missing descriptions; 30 exact SKU matches, zero requested or unrelated-field mismatches. Shapes updated in both saved locations; Pear choice added.
 - [ ] Hide empty Bristle Material rows on the separate customer website — requires a change in that project; this manager does not render a Bristle Material detail row.

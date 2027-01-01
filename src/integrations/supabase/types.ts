@@ -1030,6 +1030,7 @@ export type Database = {
           partner_share: number
           period_end: string
           period_start: string
+          sale_lines: Json | null
           total_sales: number
         }
         ComputedFields: never
@@ -1044,6 +1045,7 @@ export type Database = {
           partner_share?: number
           period_end: string
           period_start: string
+          sale_lines?: Json | null
           total_sales?: number
         }
         Update: {
@@ -1057,6 +1059,7 @@ export type Database = {
           partner_share?: number
           period_end?: string
           period_start?: string
+          sale_lines?: Json | null
           total_sales?: number
         }
         Relationships: [
@@ -2464,7 +2467,20 @@ export type Database = {
           sale_price: number
         }[]
       }
+      get_partner_sale_lines: {
+        Args: { p_location_id: string }
+        Returns: Json[]
+      }
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mark_partner_sales_paid: {
+        Args: {
+          p_end?: string
+          p_expected_sales?: number
+          p_location_id: string
+          p_start?: string
+        }
+        Returns: string
+      }
       redeem_discount_code: {
         Args: {
           p_code: string
